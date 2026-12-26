@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}SQL Console — Acheter{% endblock %}
+{% block page_title %}SQL Console{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:20px">
+  <div class="card-header">
+    <span class="card-title">Query</span>
+    <span class="badge badge-confirmed" style="margin-left:auto">{{ 'MySQL' if use_mysql else 'SQLite' }}</span>
+  </div>
+  <div style="padding:16px">
+    <textarea id="sqlInput" aria-label="SQL query" class="form-control mono" rows="6"
+      placeholder="SELECT * FROM products LIMIT 10;" style="font-family:monospace;font-size:13px"></textarea>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+      <button id="runBtn" class="btn btn-primary">Run Query</button>
+      <button onclick="document.getElementById('sqlInput').value=''" class="btn">Clear</button>
+      <span id="statusMsg" class="text-muted text-sm"></span>
+    </div>
+  </div>
+</div>
+
+<div class="card-header" style="margin-bottom:8px">
+  <span class="card-title">Quick Queries</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px">
+  {% set quick = [
+    ('Products', 'SELECT id, name, sku, price, stock FROM products ORDER BY name;'),
+    ('Customers', 'SELECT id, name, email, phone FROM customers ORDER BY name LIMIT 20;'),
+    ('Orders', 'SELECT o.id, c.name AS customer, o.status, o.total, o.created_at FROM orders o JOIN customers c ON c.id=o.customer_id ORDER BY o.created_at DESC LIMIT 20;'),
+    ('Order Items', 'SELECT oi.order_id, p.name AS product, oi.quantity, oi.unit_price FROM order_items oi JOIN products p ON p.id=oi.product_id LIMIT 20;'),
+    ('Documents', 'SELECT id, title, doc_type, created_at FROM documents ORDER BY created_at DESC LIMIT 20;'),
+    ('Categories', 'SELECT * FROM categories ORDER BY name;'),
+    ('Revenue', 'SELECT status, COUNT(*) AS orders, SUM(total) AS revenue FROM orders GROUP BY status;'),
+    ('Top Products', 'SELECT p.name, p.sku, SUM(oi.quantity) AS sold FROM order_items oi JOIN products p ON p.id=oi.product_id GROUP BY p.id ORDER BY sold DESC LIMIT 10;'),
+  ] %}
+  {% for label, sql in quick %}
+  <button class="btn btn-sm" onclick='setQuery({{ sql|tojson }})'>{{ label }}</button>
+  {% endfor %}
+</div>
+
+<div class="card" id="resultsCard" style="display:none">
+  <div class="card-header">
+    <span class="card-title">Results</span>
+    <span id="rowCount" class="text-muted text-sm" style="margin-left:auto"></span>
+  </div>
+  <div class="table-wrap" id="resultsWrap">
+    <table id="resultsTable"></table>
+  </div>
+</div>
+<div id="errorBox" class="card" style="display:none;border-left:3px solid var(--danger);padding:16px">
+  <strong style="color:var(--danger)">Error:</strong> <span id="errorMsg" class="mono text-sm"></span>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function setQuery(sql) {
+  document.getElementById('sqlInput').value = sql;
+  document.getElementById('sqlInput').focus();
+}
+document.getElementById('runBtn').addEventListener('click', async () => {
+  const sql = document.getElementById('sqlInput').value.trim();
+  if (!sql) return;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.innerHTML = 'Running…';
+  document.getElementById('statusMsg').textContent = '';
+  document.getElementById('resultsCard').style.display = 'none';
+  document.getElementById('errorBox').style.display = 'none';
+  try {
+    const res = await fetch('/api/sql', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({sql})
+    });
+    const data = await res.json();
+    if (data.error) {
+      document.getElementById('errorMsg').textContent = data.error;
+      document.getElementById('errorBox').style.display = 'block';
+    } else {
+      const cols = data.columns || [], rows = data.rows || [];
+      document.getElementById('rowCount').textContent = `${rows.length} row${rows.length!==1?'s':''} returned`;
+      // Build cells with textContent: values can contain customer-supplied HTML
+      const table = document.getElementById('resultsTable');
+      table.replaceChildren();
+      const headRow = table.createTHead().insertRow();
+      cols.forEach(c => {
+        const th = document.createElement('th');
+        th.textContent = c;
+        headRow.appendChild(th);
+      });
+      const tbody = table.createTBody();
+      rows.forEach(r => {
+        const row = tbody.insertRow();
+        r.forEach(v => {
+          const td = row.insertCell();
+          td.textContent = v === null ? 'NULL' : String(v);
+          if (v === null) td.className = 'text-muted';
+        });
+      });
+      document.getElementById('resultsCard').style.display = 'block';
+      document.getElementById('statusMsg').textContent = `Done — ${rows.length} rows`;
+    }
+  } catch(e) {
+    document.getElementById('errorMsg').textContent = e.message;
+    document.getElementById('errorBox').style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.innerHTML = 'Run Query';
+  }
+});
+document.getElementById('sqlInput').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') document.getElementById('runBtn').click();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Acheter Payments — Payment Service</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='dash.css') }}"/>
+</head>
+<body>
+<header class="header">
+  <div class="logo">Acheter</div>
+  <span class="service-badge">Payments</span>
+  <nav class="nav-links">
+    <a href="/health">Health</a>
+  </nav>
+</header>
+
+<div class="main">
+  <div class="stats-grid">
+    {% for status, color in [('approved','good'),('declined','bad'),('refunded','warn')] %}
+    <div class="stat-card">
+      <div class="stat-num {{ color }}">{{ totals[status].cnt if status in totals else 0 }}</div>
+      <div class="stat-label">{{ status }}</div>
+    </div>
+    {% endfor %}
+    <div class="stat-card">
+      <div class="stat-num good">${{ "{:,.2f}".format((totals['approved'].cents if 'approved' in totals else 0) / 100) }}</div>
+      <div class="stat-label">Collected</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Payments</h2>
+      <span class="text-muted text-sm">Simulated gateway · last 100 payments</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Payment</th><th>Order</th><th>Card</th><th>Amount</th><th>Status</th><th>Reason</th><th>Created (UTC)</th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td class="mono">{{ p.id[:16] }}…</td>
+            <td class="mono fw-600">#{{ p.order_id }}</td>
+            <td>{{ p.card_brand }} •••• {{ p.card_last4 }}</td>
+            <td class="currency">${{ "{:,.2f}".format(p.amount_cents / 100) }}</td>
+            <td><span class="badge badge-{{ p.status }}">{{ p.status|capitalize }}</span></td>
+            <td class="text-muted text-sm">{{ p.decline_reason or '—' }}</td>
+            <td class="text-muted text-sm">{{ p.created_at[:19].replace('T',' ') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="empty">No payments yet. They appear here when customers check out.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

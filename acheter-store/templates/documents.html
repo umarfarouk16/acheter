@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Documents — Acheter{% endblock %}
+{% block page_title %}Documents{% endblock %}
+{% block content %}
+<div class="page-hdr">
+  <h2>Documents</h2>
+  <a href="{{ url_for('new_document') }}" class="btn btn-primary">New Document</a>
+</div>
+<form class="filter-bar" method="get">
+  <select name="type" aria-label="Type">
+    <option value="">All types</option>
+    {% for t in ['note','invoice','return','complaint','other'] %}
+    <option value="{{ t }}" {{ 'selected' if doc_type==t }}>{{ t|title }}</option>
+    {% endfor %}
+  </select>
+  <input type="search" name="q" aria-label="Search" value="{{ q }}" placeholder="Search…" style="flex:1;min-width:200px"/>
+  <button class="btn btn-primary">Filter</button>
+  {% if doc_type or q %}<a href="{{ url_for('documents') }}" class="btn">Clear</a>{% endif %}
+</form>
+<div class="doc-grid">
+  {% for d in docs %}
+  <div class="doc-card">
+    <div class="doc-card-header">
+      <span class="doc-card-title">{{ d.title }}</span>
+      <span class="badge badge-confirmed">{{ d.doc_type }}</span>
+    </div>
+    <p class="doc-card-body">{{ (d.content or '')[:120] }}{% if d.content and d.content|length > 120 %}…{% endif %}</p>
+    <div class="doc-card-meta">
+      {% if d.order_ref %}<span>Order #{{ d.order_ref }}</span>{% endif %}
+      {% if d.product_name %}<span>{{ d.product_name }}</span>{% endif %}
+    </div>
+    {% if d.file_url %}
+    <a href="{{ d.file_url }}" target="_blank" class="doc-attachment">Attachment</a>
+    {% endif %}
+    <div style="margin-top:12px">
+      <form method="post" action="{{ url_for('delete_document', did=d.id) }}" onsubmit="return confirm('Delete this document?')" style="display:inline">
+        <button class="btn btn-sm btn-danger">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-muted" style="grid-column:1/-1;text-align:center;padding:40px">No documents found.</p>
+  {% endfor %}
+</div>
+{% endblock %}

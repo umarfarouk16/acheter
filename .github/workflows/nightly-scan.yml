@@ -1,0 +1,73 @@
+# New weaknesses are published after an image ships, so the newest images are
+# scanned again every night.
+name: Nightly scan
+
+on:
+  schedule:
+    - cron: "43 4 * * *" # 04:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also stops when a command inside a pipe fails
+
+concurrency:
+  group: nightly-scan
+
+jobs:
+  scan:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [store, notify, warehouse, orders, payments]
+    env:
+      SERVICE: ${{ matrix.service }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_PLAN }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Fetch the newest image
+        id: image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          digest=$(aws ecr describe-images --repository-name "acheter-$SERVICE" --filter tagStatus=TAGGED \
+            --query 'sort_by(imageDetails, &imagePushedAt)[-1].imageDigest' --output text)
+          if [[ -z $digest || $digest == None ]]; then echo "no images yet"; exit 0; fi
+          docker pull -q "$REGISTRY/acheter-$SERVICE@$digest"
+          docker tag "$REGISTRY/acheter-$SERVICE@$digest" "acheter-$SERVICE:scan"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      - name: Scan
+        id: scan
+        if: steps.image.outputs.found == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: acheter-${{ matrix.service }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Open an issue
+        if: failure() && steps.scan.outcome == 'failure'
+        run: |
+          title="Security update needed: acheter-$SERVICE"
+          if [[ -z $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number') ]]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The nightly scan found a high or critical problem that has a fix. Details: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

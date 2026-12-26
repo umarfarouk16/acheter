@@ -1,0 +1,232 @@
+{% extends "store/base.html" %}
+{% block title %}Checkout — Acheter{% endblock %}
+{% block content %}
+<div class="store-container checkout">
+  <h1>Checkout</h1>
+
+  <div id="emptyMsg" class="nothing" style="display:none">
+    <p>Your cart is empty.</p>
+    <a href="{{ url_for('store_products') }}" class="btn-line">All products</a>
+  </div>
+
+  <div class="checkout-layout" id="checkoutLayout">
+
+    <!-- Left: form -->
+    <form class="checkout-form-col" id="checkoutForm" novalidate>
+      <div class="checkout-card">
+        <h2 class="checkout-section-title">Your details</h2>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label-sm" for="cName">Full name *</label>
+            <input class="store-input" id="cName" name="name" aria-describedby="cNameErr" autocomplete="name" maxlength="255" required/>
+            <div class="field-error" id="cNameErr"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label-sm" for="cEmail">Email *</label>
+            <input class="store-input" id="cEmail" name="email" aria-describedby="cEmailErr" type="email" autocomplete="email" spellcheck="false" maxlength="255" required/>
+            <div class="field-error" id="cEmailErr"></div>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label-sm" for="cPhone">Phone</label>
+            <input class="store-input" id="cPhone" name="phone" aria-describedby="cPhoneErr" type="tel" autocomplete="tel" maxlength="50"/>
+            <div class="field-error" id="cPhoneErr"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="checkout-card">
+        <h2 class="checkout-section-title">Delivery address</h2>
+        <div class="form-group">
+          <label class="form-label-sm" for="cAddress">Address</label>
+          <input class="store-input" id="cAddress" name="address" autocomplete="street-address" maxlength="1000"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label-sm" for="cNotes">Order notes <span class="text-muted" style="font-weight:400">(optional)</span></label>
+          <textarea class="store-input" id="cNotes" name="notes" autocomplete="off" maxlength="2000" rows="3"></textarea>
+        </div>
+      </div>
+
+      <div class="checkout-card">
+        <h2 class="checkout-section-title">Payment</h2>
+        <div class="payment-demo-banner">
+          
+          <div>
+            This is a demo store and no money moves. Do not enter a real card. Pick a demo card:
+            <div class="demo-cards">
+              <button type="button" class="demo-card-btn" data-card="4242 4242 4242 4242">Approved</button>
+              <button type="button" class="demo-card-btn" data-card="4000 0000 0000 0002">Declined</button>
+              <button type="button" class="demo-card-btn" data-card="4000 0000 0000 9995">Insufficient funds</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label-sm" for="cCard">Card number *</label>
+          <input class="store-input" id="cCard" name="demo-card-number" aria-describedby="cCardErr" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="23" required/>
+          <div class="field-error" id="cCardErr"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label-sm" for="cExpiry">Expiry *</label>
+            <input class="store-input" id="cExpiry" name="demo-card-expiry" aria-describedby="cExpiryErr" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="MM/YY" required/>
+            <div class="field-error" id="cExpiryErr"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label-sm" for="cCvc">Security code *</label>
+            <input class="store-input" id="cCvc" name="demo-card-cvc" aria-describedby="cCvcErr" inputmode="numeric" autocomplete="off" maxlength="3" required/>
+            <div class="field-error" id="cCvcErr"></div>
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-buy btn-pay" id="placeOrderBtn">Pay</button>
+      <div id="orderError" class="checkout-error" role="alert" style="display:none"></div>
+    </form>
+
+    <!-- Right: order summary -->
+    <aside class="checkout-summary-col">
+      <div class="checkout-card">
+        <h2 class="checkout-section-title">Your order</h2>
+        <div id="summaryItems"></div>
+        <div class="summary-divider"></div>
+        <div class="summary-row">
+          <span>Subtotal</span><span id="summarySubtotal">$0.00</span>
+        </div>
+        <div class="summary-row">
+          <span>Delivery</span>
+          <span id="summaryShipping">Free</span>
+        </div>
+        <div class="summary-row summary-total">
+          <span>Total</span><span id="summaryTotal">$0.00</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let payLabel = 'Pay';
+let shownTotal = 0;
+const FIELDS = { name: 'cName', email: 'cEmail', number: 'cCard', expiry: 'cExpiry', cvc: 'cCvc' };
+const val = id => document.getElementById(id).value.trim();
+
+function renderSummary() {
+  const cart = getCart();
+  const layout  = document.getElementById('checkoutLayout');
+  const emptyMsg = document.getElementById('emptyMsg');
+  if (!cart.length) { layout.style.display='none'; emptyMsg.style.display='block'; return; }
+
+  let html = '';
+  let subtotal = 0;
+  cart.forEach(item => {
+    const line = item.price * item.qty;
+    subtotal += line;
+    html += `<div class="summary-item">
+      <div class="summary-item-info">
+        ${item.img ? `<img src="${escapeHtml(item.img)}" alt="" width="44" height="44" class="summary-item-img"/>` : ''}
+        <div>
+          <div class="summary-item-name">${escapeHtml(item.name)}</div>
+          <div class="summary-item-qty">Quantity ${item.qty}</div>
+        </div>
+      </div>
+      <span class="summary-item-price">${usd.format(line)}</span>
+    </div>`;
+  });
+  document.getElementById('summaryItems').innerHTML = html;
+  const shipping = subtotal >= {{ free_shipping_threshold }} ? 0 : {{ shipping_fee }};
+  document.getElementById('summarySubtotal').textContent = `${usd.format(subtotal)}`;
+  document.getElementById('summaryShipping').textContent = shipping === 0 ? 'Free' : `${usd.format(shipping)}`;
+  shownTotal = Number((subtotal + shipping).toFixed(2));
+  payLabel = `Pay ${usd.format(subtotal + shipping)}`;
+  document.getElementById('summaryTotal').textContent = `${usd.format(subtotal + shipping)}`;
+  setBusy(false);
+}
+
+function setBusy(busy) {
+  const btn = document.getElementById('placeOrderBtn');
+  btn.disabled = busy;
+  btn.textContent = busy
+    ? 'Processing payment…'
+    : payLabel;
+}
+
+function clearErrors() {
+  document.getElementById('orderError').style.display = 'none';
+  Object.values(FIELDS).forEach(id => {
+    document.getElementById(id).removeAttribute('aria-invalid');
+    document.getElementById(id + 'Err').textContent = '';
+  });
+}
+
+function showErr(msg, field) {
+  const id = FIELDS[field];
+  if (id) {
+    document.getElementById(id + 'Err').textContent = msg;
+    document.getElementById(id).setAttribute('aria-invalid', 'true');
+    return;
+  }
+  const el = document.getElementById('orderError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function focusFirstError() {
+  document.querySelector('#checkoutForm [aria-invalid]')?.focus();
+}
+
+async function placeOrder(event) {
+  event.preventDefault();
+  const cart = getCart();
+  if (!cart.length || document.getElementById('placeOrderBtn').disabled) return;
+  clearErrors();
+  if (!val('cName')) showErr('Enter your full name.', 'name');
+  if (!document.getElementById('cEmail').checkValidity()) showErr('Enter a valid email address.', 'email');
+  if (!val('cCard')) showErr('Enter a card number or pick a demo card.', 'number');
+  if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(val('cExpiry'))) showErr('Enter the expiry date as MM/YY.', 'expiry');
+  if (!/^\d{3}$/.test(val('cCvc'))) showErr('Enter the 3-digit security code.', 'cvc');
+  if (document.querySelector('#checkoutForm [aria-invalid]')) { focusFirstError(); return; }
+
+  setBusy(true);
+  try {
+    const res = await fetch('/store/order', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: val('cName'), email: val('cEmail'), phone: val('cPhone'),
+        address: val('cAddress'), notes: val('cNotes'),
+        cart: cart.map(({ id, qty }) => ({ id, qty })),
+        total: shownTotal,
+        card: { number: val('cCard'), expiry: val('cExpiry'), cvc: val('cCvc') },
+      })
+    });
+    const data = await res.json();
+    if (data.prices) {
+      saveCart(getCart().map(i => ({ ...i, price: data.prices[i.id] ?? i.price })));
+      renderSummary();
+    }
+    if (!res.ok || data.error) {
+      setBusy(false); showErr(data.error || 'Checkout failed. Try again.', data.field); focusFirstError(); return;
+    }
+    clearCart();
+    window.location.href = `/store/success?order=${data.order_id}`;
+  } catch(e) {
+    setBusy(false);
+    showErr('We lost the connection. Check your email for a confirmation before trying again.');
+  }
+}
+
+document.getElementById('checkoutForm').addEventListener('submit', placeOrder);
+document.getElementById('cExpiry').addEventListener('input', e => {
+  const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+  if (e.inputType !== 'deleteContentBackward') e.target.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+});
+document.querySelectorAll('.demo-card-btn').forEach(btn => btn.addEventListener('click', () => {
+  clearErrors();
+  document.getElementById('cCard').value = btn.dataset.card;
+  document.getElementById('cExpiry').value = `12/${String(new Date().getFullYear() + 2).slice(-2)}`;
+  document.getElementById('cCvc').value = '123';
+}));
+
+renderSummary();
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+# Protects the credit: removes dev and prod every night, or when you ask.
+# GitHub turns off schedules after 60 days without activity in the repository.
+name: Destroy
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to remove
+        type: choice
+        options: [both, dev, prod]
+        default: both
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also stops when a command inside a pipe fails
+
+# No shared group with releases. A release waiting for approval would hold it all
+# night. Terraform's state lock makes this wait for a running deployment instead.
+concurrency:
+  group: destroy
+  cancel-in-progress: false
+
+jobs:
+  destroy:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    environment: destroy
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [dev, prod]
+    env:
+      WANTED: ${{ inputs.target || 'both' }}
+      TARGET: ${{ matrix.target }}
+      TF_VAR_staff_cidrs: '["203.0.113.1/32"]' # required, but not used here
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_DESTROY }}
+          environment: ${{ matrix.target }}
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          session-seconds: "7200"
+      - name: Destroy
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          if [[ $WANTED != both && $WANTED != "$TARGET" ]]; then echo "not asked for"; exit 0; fi
+          environments=("$TARGET")
+          # The standby reads prod's database, so it goes first
+          if [[ $TARGET == prod ]]; then environments=(prod-dr prod); fi
+          for environment in "${environments[@]}"; do
+            cd "$GITHUB_WORKSPACE/terraform/envs/$environment"
+            terraform init -input=false -backend-config="bucket=$BUCKET" > /dev/null
+            # Data sources stay listed after a destroy, so look for real resources.
+            # Only a missing state may count as empty: any other error must fail.
+            if ! terraform state list > state.txt 2> state.err && ! grep -q "No state file was found" state.err; then
+              cat state.err
+              exit 1
+            fi
+            if ! grep -vqE '(^|\.)data\.' state.txt; then
+              echo "$environment is not running" | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            terraform destroy -auto-approve -input=false -lock-timeout=100m -var-file=../placeholder.tfvars.json
+            echo "$environment destroyed" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Open an issue if something may still be costing money
+        if: failure()
+        run: |
+          title="Destroy failed: $TARGET may still be running"
+          if [[ -z $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[].number') ]]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "It uses AWS credit until it is removed. Log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi

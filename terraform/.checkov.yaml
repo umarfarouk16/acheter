@@ -1,0 +1,21 @@
+# Checkov blocks a merge on any failed check. Rules that this demo breaks on
+# purpose are listed here with the reason. Single exceptions sit beside the code.
+framework: [terraform]
+download-external-modules: false
+quiet: true
+compact: true
+skip-check:
+  # Customer-managed KMS keys cost $1 a month each. AWS-managed encryption is on everywhere.
+  - CKV_AWS_26   # SNS (and the AWS key would stop CloudWatch from sending alarms)
+  - CKV_AWS_136  # ECR
+  - CKV_AWS_145  # S3
+  - CKV_AWS_149  # Secrets Manager
+  - CKV_AWS_158  # CloudWatch Logs
+  - CKV_AWS_191  # ElastiCache
+  # Environments live for hours, so rotation, long retention and copies add nothing.
+  - CKV_AWS_338  # logs kept for a year; the plan keeps 14 days
+  - CKV2_AWS_57  # automatic secret rotation
+  - CKV_AWS_18   # S3 access logs
+  - CKV_AWS_144  # S3 copies in another region
+  - CKV_AWS_21   # S3 versions; the state bucket does have them
+  - CKV2_AWS_62  # S3 event notifications

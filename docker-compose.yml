@@ -1,0 +1,140 @@
+# ── Acheter Electronics Store — docker-compose ───────────────────────────────
+# Local development: SQLite + local storage (no AWS required)
+# Production: set MYSQL_HOST, S3_BUCKET, SMTP_HOST etc. via .env file
+#
+# Usage:
+#   docker compose up --build          # start all 5 services
+#   docker compose up acheter-store    # start only the main app
+#   docker compose logs -f             # tail all logs
+#   docker compose down -v             # stop + remove volumes
+
+services:
+
+  # ── Main Store (admin + storefront) ──────────────────────────────────────
+  acheter-store:
+    build: ./acheter-store
+    container_name: acheter-store
+    ports:
+      - "5111:5111"
+    environment:
+      SECRET_KEY: "${SECRET_KEY:-dev-secret-key-change-in-prod}"
+      FLASK_ENV: "${FLASK_ENV:-development}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-changeme}"
+      # Service URLs (internal docker network)
+      NOTIFICATION_SERVICE_URL: http://acheter-notify:5001
+      WAREHOUSE_SERVICE_URL:    http://acheter-warehouse:5002
+      ORDERS_SERVICE_URL:       http://acheter-orders:5003
+      SERVICE_API_KEY: "${SERVICE_API_KEY:-dev-service-key}"
+      PAYMENTS_SERVICE_URL:     http://acheter-payments:5004
+      PAYMENTS_API_KEY: "${PAYMENTS_API_KEY:-dev-payments-key}"
+      # Public URLs (browser-accessible) — override in .env for production
+      NOTIFICATION_PUBLIC_URL: "${NOTIFICATION_PUBLIC_URL:-http://localhost:5001}"
+      WAREHOUSE_PUBLIC_URL: "${WAREHOUSE_PUBLIC_URL:-http://localhost:5002}"
+      ORDERS_PUBLIC_URL: "${ORDERS_PUBLIC_URL:-http://localhost:5003}"
+      PAYMENTS_PUBLIC_URL: "${PAYMENTS_PUBLIC_URL:-http://localhost:5004}"
+      # MySQL (optional — leave blank for SQLite)
+      MYSQL_HOST: "${MYSQL_HOST:-}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      MYSQL_USER: "${MYSQL_USER:-admin}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_DB: "${MYSQL_DB:-acheterdb}"
+      # S3 (optional — leave blank for local storage)
+      S3_BUCKET: "${S3_BUCKET:-}"
+      AWS_REGION: "${AWS_REGION:-us-east-1}"
+      # Passed through only when set in your shell or .env
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+    volumes:
+      - store_data:/data
+    depends_on:
+      acheter-notify:
+        condition: service_healthy
+      acheter-warehouse:
+        condition: service_healthy
+      acheter-orders:
+        condition: service_healthy
+      acheter-payments:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Notification Service ──────────────────────────────────────────────────
+  acheter-notify:
+    build: ./acheter-notify
+    container_name: acheter-notify
+    ports:
+      - "5001:5001"
+    environment:
+      # In production the service refuses to start with the default key or password
+      FLASK_ENV: "${FLASK_ENV:-development}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:-dev-service-key}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-changeme}"
+      # SMTP — leave blank for demo/log mode
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      FROM_EMAIL: "${FROM_EMAIL:-orders@acheter.example}"
+      FROM_NAME: "${FROM_NAME:-Acheter Electronics}"
+      ALWAYS_CC_EMAIL: "${ALWAYS_CC_EMAIL:-}"
+    volumes:
+      - notify_data:/data
+    restart: unless-stopped
+
+  # ── Warehouse Service ─────────────────────────────────────────────────────
+  acheter-warehouse:
+    build: ./acheter-warehouse
+    container_name: acheter-warehouse
+    ports:
+      - "5002:5002"
+    environment:
+      STORE_SERVICE_URL: http://acheter-store:5111
+      # In production the service refuses to start with the default key or password
+      FLASK_ENV: "${FLASK_ENV:-development}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:-dev-service-key}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-changeme}"
+    volumes:
+      - warehouse_data:/data
+    restart: unless-stopped
+
+  # ── Orders Tracking Service ───────────────────────────────────────────────
+  acheter-orders:
+    build: ./acheter-orders
+    container_name: acheter-orders
+    ports:
+      - "5003:5003"
+    environment:
+      # In production the service refuses to start with the default key or password
+      FLASK_ENV: "${FLASK_ENV:-development}"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:-dev-service-key}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-changeme}"
+    volumes:
+      - orders_data:/data
+
+    restart: unless-stopped
+
+  # ── Payment Service (simulated — test cards only) ─────────────────────────
+  acheter-payments:
+    build: ./acheter-payments
+    container_name: acheter-payments
+    ports:
+      - "5004:5004"
+    environment:
+      # In production the service refuses to start with the default key or password
+      FLASK_ENV: "${FLASK_ENV:-development}"
+      PAYMENTS_API_KEY: "${PAYMENTS_API_KEY:-dev-payments-key}"
+      ADMIN_USERNAME: "${ADMIN_USERNAME:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-changeme}"
+    volumes:
+      - payments_data:/data
+    restart: unless-stopped
+
+volumes:
+  store_data:
+  notify_data:
+  warehouse_data:
+  orders_data:
+  payments_data:

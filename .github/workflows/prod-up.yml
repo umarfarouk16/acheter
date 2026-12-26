@@ -1,0 +1,33 @@
+# Builds prod for a session. You read the plan and approve it first.
+name: Prod up
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA that passed in dev. Empty means the latest on main.
+        default: ""
+      recovery:
+        description: Also build the standby region (about $0.25 an hour more)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: env-prod
+  cancel-in-progress: false
+
+jobs:
+  prod:
+    uses: ./.github/workflows/_prod.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      recovery: ${{ inputs.recovery && 'true' || 'false' }}
+      must-be-running: false
+    secrets: inherit

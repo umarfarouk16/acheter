@@ -1,0 +1,23 @@
+# MySQL and Valkey for tests/store_mysql.py. Test passwords only.
+name: acheter-tests
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root-test
+    ports: ["127.0.0.1:13306:3306"]
+    healthcheck:
+      # TCP, because the image's setup phase answers on the socket only
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot-test"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: valkey/valkey:9.0
+    command: ["valkey-server", "--requirepass", "redis-test"]
+    ports: ["127.0.0.1:16379:6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "redis-test", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

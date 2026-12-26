@@ -1,0 +1,9 @@
+{% extends "store/base.html" %}
+{% block title %}Order Confirmed — Acheter{% endblock %}
+{% block content %}
+<div class="store-container plain-page">
+  <h1>{% if order_id %}Order #{{ order_id }} is confirmed{% else %}Your order is confirmed{% endif %}</h1>
+  <p>Your payment went through. We will email you a confirmation, and the order ships within 1–2 business days.</p>
+  <a href="{{ url_for('store_home') }}" class="btn-line">Back to the store</a>
+</div>
+{% endblock %}

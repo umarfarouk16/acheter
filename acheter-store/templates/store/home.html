@@ -1,0 +1,36 @@
+{% extends "store/base.html" %}
+{% from "store/_product_card.html" import product_card %}
+{% block title %}Acheter — Phones, Laptops, Audio and TVs{% endblock %}
+{% block content %}
+{% if featured %}
+{% set lead = featured[-1] %}
+<section class="lead store-container">
+  <a href="{{ url_for('store_product', pid=lead.id) }}" class="lead-photo" tabindex="-1" aria-hidden="true">
+    {% if lead.image_url %}<img src="{{ lead.image_url|photo(1400) }}" alt="" width="1400" height="1050" fetchpriority="high"/>{% endif %}
+  </a>
+  <div class="lead-text">
+    <h1><a href="{{ url_for('store_product', pid=lead.id) }}">{{ lead.name }}</a></h1>
+    {% if lead.description %}<p>{{ lead.description }}</p>{% endif %}
+    <p class="price-lg">${{ "{:,.2f}".format(lead.price) }}</p>
+    <button type="button" class="btn-buy" aria-label="Add {{ lead.name }} to cart" onclick='addToCart({{ lead.id }}, {{ lead.name|tojson }}, {{ lead.price }}, {{ lead.image_url|tojson if lead.image_url else 'null' }})'>Add to cart</button>
+    <p class="note">{{ lead.stock }} in stock</p>
+  </div>
+</section>
+
+<section class="store-container shelf">
+  <div class="shelf-head">
+    <h2>In stock now</h2>
+    <a href="{{ url_for('store_products') }}">All products</a>
+  </div>
+  <div class="items items-3">
+    {% for p in featured[:-1][:6] %}{{ product_card(p) }}{% endfor %}
+  </div>
+</section>
+{% else %}
+<div class="store-container plain-page">
+  <h1>Nothing in stock right now</h1>
+  <p>New stock is on its way. You can still look through the full range.</p>
+  <a href="{{ url_for('store_products') }}" class="btn-line">All products</a>
+</div>
+{% endif %}
+{% endblock %}

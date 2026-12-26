@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}New Document — Acheter{% endblock %}
+{% block page_title %}New Document{% endblock %}
+{% block content %}
+<div class="form-wrap">
+  <form method="post" enctype="multipart/form-data">
+    <div class="form-group">
+      <label class="form-label" for="f_title">Title *</label>
+      <input id="f_title" class="form-control" name="title" required/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="f_doc_type">Type</label>
+      <select id="f_doc_type" class="form-control" name="doc_type">
+        {% for t in ['note','invoice','return','complaint','other'] %}
+        <option value="{{ t }}">{{ t|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="f_content">Content</label>
+      <textarea id="f_content" class="form-control" name="content" rows="5"></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="f_order_id">Linked Order</label>
+        <select id="f_order_id" class="form-control" name="order_id">
+          <option value="">— None —</option>
+          {% for o in orders %}<option value="{{ o.id }}">#{{ o.id }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="f_product_id">Linked Product</label>
+        <select id="f_product_id" class="form-control" name="product_id">
+          <option value="">— None —</option>
+          {% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Save Document</button>
+      <a href="{{ url_for('documents') }}" class="btn">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

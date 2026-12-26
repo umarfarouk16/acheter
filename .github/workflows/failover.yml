@@ -1,0 +1,55 @@
+# Moves the shop to us-west-2, or sends customers back. The same script runs from
+# your computer if GitHub is down: scripts/failover.sh
+name: Failover
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: start cannot be undone for the standby database
+        type: choice
+        options: [start, switch-back]
+        default: start
+      confirm:
+        description: Type acheter-prod to confirm
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also stops when a command inside a pipe fails
+
+concurrency:
+  group: env-prod
+  cancel-in-progress: false
+
+jobs:
+  failover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: prod # waits here for your approval
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ACTION: ${{ inputs.action }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - run: '[[ $CONFIRM == acheter-prod ]] || { echo "::error::Type acheter-prod to confirm"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_PROD }}
+          region: us-west-2 # so that signing in does not need the main region
+      - run: scripts/failover.sh "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Test purchase
+        run: |
+          sleep 120 # DNS and CloudFront
+          TEST_TOKEN=$(aws secretsmanager get-secret-value --secret-id acheter/prod/edge --query SecretString --output text | jq -r .TEST_TOKEN)
+          echo "::add-mask::$TEST_TOKEN"
+          export TEST_TOKEN
+          python3 scripts/smoke_test.py https://cyberfk.live

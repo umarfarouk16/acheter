@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Acheter{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<form method="post" action="{{ url_for('sync_now') }}" class="page-hdr">
+  <h2>Stock and order status are shared with the warehouse and order tracking.</h2>
+  <button class="btn">Sync now</button>
+</form>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div><div class="stat-label">Products</div><div class="stat-value">{{ stats.products }}</div></div>
+  </div>
+  <div class="stat-card">
+    <div><div class="stat-label">Customers</div><div class="stat-value">{{ stats.customers }}</div></div>
+  </div>
+  <div class="stat-card">
+    <div><div class="stat-label">Orders</div><div class="stat-value">{{ stats.orders }}</div></div>
+  </div>
+  <div class="stat-card">
+    <div><div class="stat-label">Revenue</div><div class="stat-value">${{ "{:,.0f}".format(stats.revenue) }}</div></div>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Recent orders</span>
+      <a href="{{ url_for('orders') }}" class="btn btn-sm">View all</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Customer</th><th>Status</th><th>Total</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for o in recent_orders %}
+          <tr>
+            <td><a href="{{ url_for('order_detail', oid=o.id) }}" class="td-link">#{{ o.id }}</a></td>
+            <td>{{ o.customer }}</td>
+            <td><span class="badge badge-{{ o.status }}">{{ o.status|capitalize }}</span></td>
+            <td class="fw-600">${{ "{:,.2f}".format(o.total) }}</td>
+            <td class="text-muted text-sm">{{ o.date }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Orders by status</span></div>
+      {% set total_orders = status_counts | sum(attribute='cnt') %}
+      {% for row in status_counts %}
+      <div class="mini-bar">
+        <span class="mini-bar-label">{{ row.status }}</span>
+        <div class="mini-bar-track">
+          <div class="mini-bar-fill"
+               style="width:{{ ((row.cnt / total_orders) * 100)|round }}%">
+          </div>
+        </div>
+        <span class="text-muted text-sm">{{ row.cnt }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">Low stock</span></div>
+      {% for p in low_stock %}
+      <div class="flex items-center gap-2" style="margin-bottom:10px">
+        {% if p.image_url %}
+        <img src="{{ p.image_url }}" alt="" width="36" height="36" style="object-fit:cover"/>
+        {% else %}
+        <div style="width:36px;height:36px;background:var(--bg3);display:flex;align-items:center;justify-content:center;color:var(--muted)"></div>
+        {% endif %}
+        <span style="flex:1;">{{ p.name }}</span>
+        <span class="{{ 'is-low' if p.stock < 5 }}">{{ p.stock }} left</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if top_products %}
+<div class="card">
+  <div class="card-header"><span class="card-title">Best sellers</span></div>
+  <table>
+    <thead><tr><th>Product</th><th>Units sold</th></tr></thead>
+    <tbody>{% for p in top_products %}<tr><td>{{ p.name }}</td><td>{{ p.sold }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

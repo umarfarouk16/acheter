@@ -1,0 +1,75 @@
+{% extends "store/base.html" %}
+{% from "store/_product_card.html" import product_card %}
+{% block title %}{{ product.name }} — Acheter{% endblock %}
+{% block content %}
+<div class="store-container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('store_products') }}">All products</a>
+    {% if product.category_name %}<span aria-hidden="true">/</span>
+    <a href="{{ url_for('store_products', category=product.category_id) }}">{{ product.category_name }}</a>{% endif %}
+  </nav>
+
+  <div class="detail">
+    <div class="detail-media">
+      {% if product.image_url %}
+      <img src="{{ product.image_url|photo(1200) }}" alt="{{ product.name }}" width="1200" height="1200" fetchpriority="high"/>
+      {% endif %}
+      {% if product.video_url %}<video controls src="{{ product.video_url }}"></video>{% endif %}
+    </div>
+
+    <div class="detail-info">
+      <h1>{{ product.name }}</h1>
+      <p class="price-lg">${{ "{:,.2f}".format(product.price) }}</p>
+      {% if product.stock > 0 %}
+      <div class="buy-row">
+        <div class="qty">
+          <button type="button" aria-label="Decrease quantity" onclick="stepQty(-1)">−</button>
+          <input type="number" id="qtyInput" aria-label="Quantity" value="1" min="1" max="{{ product.stock }}" readonly/>
+          <button type="button" aria-label="Increase quantity" onclick="stepQty(1)">+</button>
+        </div>
+        <button type="button" class="btn-buy" onclick="addDetailToCart()">Add to cart</button>
+      </div>
+      {% endif %}
+      {% if product.description %}<p class="detail-desc">{{ product.description }}</p>{% endif %}
+      <dl class="facts">
+        <div><dt>Availability</dt><dd{% if product.stock < 5 %} class="is-low"{% endif %}>{% if product.stock == 0 %}Out of stock{% elif product.stock < 5 %}Only {{ product.stock }} left{% else %}{{ product.stock }} in stock{% endif %}</dd></div>
+        <div><dt>Delivery</dt><dd>{% if product.price >= free_shipping_threshold %}Free{% else %}${{ "%.2f"|format(shipping_fee) }}, or free on orders of ${{ free_shipping_threshold }} or more{% endif %}</dd></div>
+        <div><dt>Returns</dt><dd>30 days</dd></div>
+        <div><dt>Warranty</dt><dd>2 years</dd></div>
+        {% if product.sku %}<div><dt>Product code</dt><dd>{{ product.sku }}</dd></div>{% endif %}
+      </dl>
+    </div>
+  </div>
+</div>
+
+{% if related %}
+<section class="store-container shelf">
+  <div class="shelf-head">
+    <h2>More from the store</h2>
+    <a href="{{ url_for('store_products') }}">All products</a>
+  </div>
+  <div class="items">{% for p in related %}{{ product_card(p) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+const PRODUCT_ID    = {{ product.id }};
+const PRODUCT_NAME  = {{ product.name | tojson }};
+const PRODUCT_PRICE = {{ product.price }};
+const PRODUCT_IMG   = {{ product.image_url | tojson if product.image_url else 'null' }};
+const MAX_QTY       = {{ product.stock }};
+
+function stepQty(delta) {
+  const inp = document.getElementById('qtyInput');
+  let v = parseInt(inp.value) + delta;
+  v = Math.max(1, Math.min(MAX_QTY, v));
+  inp.value = v;
+}
+function addDetailToCart() {
+  const qty = parseInt(document.getElementById('qtyInput').value) || 1;
+  for (let i = 0; i < qty; i++) addToCart(PRODUCT_ID, PRODUCT_NAME, PRODUCT_PRICE, PRODUCT_IMG);
+  document.getElementById('cartToggle').click();
+}
+</script>
+{% endblock %}

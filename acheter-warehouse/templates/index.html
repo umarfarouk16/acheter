@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Acheter Warehouse — Fulfillment Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='dash.css') }}"/>
+</head>
+<body>
+<header class="header">
+  <div class="logo">Acheter</div>
+  <span class="service-badge">Warehouse</span>
+  <nav class="nav-links">
+    <a href="/health">Health</a>
+    <a href="/warehouse/inventory">API</a>
+  </nav>
+</header>
+
+<div class="main">
+  {% if error %}<div class="error-banner" role="alert">{{ error }}</div>{% endif %}
+  <!-- Stats -->
+  {% set loop_index = {'received':0,'picking':1,'packed':2,'shipped':3} %}
+  {% set total_inv = inventory|sum(attribute='quantity') %}
+  {% set low_stock = inventory|selectattr('quantity','lt', 10)|list|length %}
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num">{{ inventory|length }}</div>
+      <div class="stat-label">SKUs</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ total_inv }}</div>
+      <div class="stat-label">Units in stock</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num warn">{{ low_stock }}</div>
+      <div class="stat-label">Low stock</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">{{ orders_by_status['received']|length }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num info">{{ orders_by_status['shipped']|length }}</div>
+      <div class="stat-label">Shipped</div>
+    </div>
+  </div>
+
+  <!-- Fulfillment Kanban -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Orders to fulfil</h2>
+      <span class="text-muted text-sm">Last 50 orders</span>
+    </div>
+    <div class="kanban">
+      {% for status in status_flow %}
+      <div class="kanban-col col-{{ status }}">
+        <div class="kanban-col-hdr"><span>{{ status|title }}</span><span class="text-muted">{{ orders_by_status[status]|length }}</span></div>
+        <div class="kanban-cards">
+          {% for entry in orders_by_status[status] %}
+          {% set o = entry.order %}
+          <div class="kanban-card">
+            <div class="kanban-card-id">Order #{{ o.order_id }}</div>
+            <div class="kanban-card-cust">{{ o.customer_name }}</div>
+            <div class="kanban-card-items">
+              {% for item in entry['items'] %}
+              <div>{{ item.quantity }}× {% if item.sku %}<span class="mono">{{ item.sku }}</span>{% endif %} {{ item.product_name }}</div>
+              {% endfor %}
+            </div>
+            <div class="kanban-card-actions">
+              {% set at = loop_index[status] %}
+              {% for s in status_flow if s != status and (loop_index[s] - at)|abs == 1 %}
+              <form method="post" action="/warehouse/orders/{{ o.id }}/status">
+                <input type="hidden" name="status" value="{{ s }}"/>
+                <button type="submit" class="btn-status{{ ' next' if loop_index[s] > at }}">{{ 'Move to' if loop_index[s] > at else 'Back to' }} {{ s|title }}</button>
+              </form>
+              {% endfor %}
+            </div>
+          </div>
+          {% else %}
+          <div class="empty">No orders</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if orders_by_status['cancelled'] %}
+  <div class="status-grid">
+    {% for entry in orders_by_status['cancelled'] %}<span class="badge badge-cancelled">Order #{{ entry.order.order_id }} cancelled</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Inventory table -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Inventory</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>SKU</th><th>Product</th><th>In stock</th><th>Reorder at</th><th>Adjust</th><th>Updated</th></tr>
+        </thead>
+        <tbody>
+          {% for item in inventory %}
+          <tr>
+            <td class="mono">{{ item.sku }}</td>
+            <td>{{ item.product_name }}</td>
+            <td>
+              {% if item.quantity == 0 %}
+              <span class="stock-out">0</span>
+              {% elif item.quantity <= item.reorder_level %}
+              <span class="stock-low">{{ item.quantity }}, reorder</span>
+              {% else %}
+              <span class="stock-ok">{{ item.quantity }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ item.reorder_level }}</td>
+            <td>
+              <form method="post" action="/warehouse/inventory/{{ item.sku }}/adjust" class="adj-form">
+                <button type="submit" name="delta" value="-1" class="adj-btn" aria-label="Remove 1 {{ item.product_name }}">−1</button>
+                <button type="submit" name="delta" value="1" class="adj-btn" aria-label="Add 1 {{ item.product_name }}">+1</button>
+                <button type="submit" name="delta" value="10" class="adj-btn" aria-label="Add 10 {{ item.product_name }}">+10</button>
+              </form>
+            </td>
+            <td class="text-muted text-sm">{{ (item.updated_at or '')[:19].replace('T',' ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

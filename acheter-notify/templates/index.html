@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Acheter Notify — Notification Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='dash.css') }}"/>
+</head>
+<body>
+<header class="header">
+  <div class="logo">Acheter</div>
+  <span class="service-badge">Notifications</span>
+  <nav class="nav-links">
+    <a href="/health">Health</a>
+  </nav>
+</header>
+
+<div class="main">
+  {% if demo_mode %}
+  <div class="demo-banner">
+    
+    <div>
+      <strong>Demo mode.</strong> SMTP is not configured. Emails are logged to the database instead of being sent.
+      Set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, and <code>SMTP_PASSWORD</code> to enable real email delivery.
+      {% if cc_email %}<br/>Always CC: <strong>{{ cc_email }}</strong>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Stats -->
+  {% set total = notifications|length %}
+  {% set sent   = notifications|selectattr('status','equalto','sent')   |list|length %}
+  {% set logged = notifications|selectattr('status','equalto','logged') |list|length %}
+  {% set failed = notifications|selectattr('status','equalto','failed') |list|length %}
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num">{{ total }}</div><div class="stat-label">Total</div></div>
+    <div class="stat-card"><div class="stat-num good">{{ sent }}</div><div class="stat-label">Delivered</div></div>
+    <div class="stat-card"><div class="stat-num info">{{ logged }}</div><div class="stat-label">Logged only</div></div>
+    <div class="stat-card"><div class="stat-num bad">{{ failed }}</div><div class="stat-label">Failed</div></div>
+  </div>
+
+  <!-- Notification log -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Messages</h2>
+      <span class="text-muted text-sm">Last 100 notifications</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Email</th>
+            <th>Tracking</th>
+            <th>Status</th>
+            <th>Detail</th>
+            <th>Sent</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for n in notifications %}
+          <tr>
+            <td class="text-muted">{{ n.id }}</td>
+            <td class="mono">#{{ n.order_id }}</td>
+            <td>{{ n.customer_name or '—' }}</td>
+            <td class="truncate text-sm">{{ n.customer_email or '—' }}</td>
+            <td class="mono">{{ n.tracking_number or '—' }}</td>
+            <td>
+              <span class="badge badge-{{ n.status }}">{{ n.status|capitalize }}</span>
+            </td>
+            <td class="text-muted text-sm truncate">{{ n.detail or '—' }}</td>
+            <td class="text-muted text-sm">{{ n.created_at[:19].replace('T',' ') if n.created_at else '—' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="empty">No notifications yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+variable "always_cc_email" {
+  description = "Address copied on every order email. Empty means no copies."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "image_digests" {
+  description = "Digest of each image. scripts/resolve-images.sh writes this."
+  type        = map(string)
+}
+
+variable "release" {
+  description = "Commit that the images were built from."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{40}$", var.release))
+    error_message = "release must be a full 40-character commit SHA."
+  }
+}

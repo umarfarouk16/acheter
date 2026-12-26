@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}New Order — Acheter{% endblock %}
+{% block page_title %}New Order{% endblock %}
+{% block content %}
+<div class="form-wrap" style="max-width:900px">
+  <form method="post" id="orderForm">
+    <div class="form-group">
+      <label class="form-label" for="f_customer_id">Customer *</label>
+      <select id="f_customer_id" class="form-control" name="customer_id" required>
+        <option value="">— Select customer —</option>
+        {% for c in customers %}
+        <option value="{{ c.id }}">{{ c.name }} ({{ c.email }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="f_notes">Order Notes</label>
+      <textarea id="f_notes" class="form-control" name="notes" rows="2" placeholder="Special instructions…"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Order items</label>
+      <div id="itemsContainer">
+        <div class="item-row">
+          <select name="product_id[]" aria-label="Product" onchange="updatePrice(this)">
+            <option value="">— Select product —</option>
+            {% for p in products %}
+            <option value="{{ p.id }}" data-price="{{ p.price }}">{{ p.name }} (${{ "%.2f"|format(p.price) }})</option>
+            {% endfor %}
+          </select>
+          <input type="number" name="quantity[]" aria-label="Quantity" value="1" min="1" placeholder="Qty" style="width:70px" oninput="recalcTotal()"/>
+          <input type="number" name="unit_price[]" aria-label="Unit price" min="0" step="0.01" placeholder="Price" style="width:90px" oninput="recalcTotal()"/>
+          <button type="button" class="btn btn-sm btn-danger" onclick="removeItem(this)">Remove</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-sm" style="margin-top:8px" onclick="addItem()">
+        Add Item
+      </button>
+    </div>
+
+    <div class="order-total">Total: $<span id="orderTotal">0.00</span></div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Create order</button>
+      <a href="{{ url_for('orders') }}" class="btn">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const products = {{ products | tojson }};
+function updatePrice(sel) {
+  const opt = sel.selectedOptions[0];
+  const row = sel.closest('.item-row');
+  const price = opt?.dataset?.price || '';
+  row.querySelector('[name="unit_price[]"]').value = price ? parseFloat(price).toFixed(2) : '';
+  recalcTotal();
+}
+function recalcTotal() {
+  let total = 0;
+  document.querySelectorAll('.item-row').forEach(row => {
+    const qty = parseFloat(row.querySelector('[name="quantity[]"]').value) || 0;
+    const price = parseFloat(row.querySelector('[name="unit_price[]"]').value) || 0;
+    total += qty * price;
+  });
+  document.getElementById('orderTotal').textContent = total.toFixed(2);
+}
+function addItem() {
+  const container = document.getElementById('itemsContainer');
+  const first = container.querySelector('.item-row');
+  const clone = first.cloneNode(true);
+  clone.querySelector('[name="product_id[]"]').value = '';
+  clone.querySelector('[name="quantity[]"]').value = '1';
+  clone.querySelector('[name="unit_price[]"]').value = '';
+  clone.querySelector('[name="product_id[]"]').addEventListener('change', function(){ updatePrice(this); });
+  container.appendChild(clone);
+}
+function removeItem(btn) {
+  const rows = document.querySelectorAll('.item-row');
+  if (rows.length > 1) { btn.closest('.item-row').remove(); recalcTotal(); }
+}
+document.querySelectorAll('[name="product_id[]"]').forEach(s => s.addEventListener('change', function(){ updatePrice(this); }));
+</script>
+{% endblock %}

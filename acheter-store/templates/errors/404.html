@@ -1,0 +1,9 @@
+{% extends "store/base.html" %}
+{% block title %}Page Not Found — Acheter{% endblock %}
+{% block content %}
+<div class="store-container plain-page">
+  <h1>Page not found</h1>
+  <p>There is nothing at <code>{{ request.path }}</code>. Search for a product above, or pick a department.</p>
+  <a href="{{ url_for('store_products') }}" class="btn-line">All products</a>
+</div>
+{% endblock %}

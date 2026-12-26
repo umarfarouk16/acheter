@@ -1,0 +1,30 @@
+# Releases a new version while prod is running. The store goes out as a canary:
+# 10% of visitors for 5 minutes, then everyone. An alarm brings the old one back.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA that passed in dev. Empty means the latest on main.
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: env-prod
+  cancel-in-progress: false
+
+jobs:
+  prod:
+    uses: ./.github/workflows/_prod.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    with:
+      commit: ${{ inputs.commit || github.sha }}
+      recovery: keep
+      must-be-running: true
+    secrets: inherit

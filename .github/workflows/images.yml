@@ -1,0 +1,93 @@
+# After a merge: build each image once, scan it, push it and sign it.
+# Nothing that runs on AWS changes.
+name: Images
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also stops when a command inside a pipe fails
+
+jobs:
+  image:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # AWS sign-in and signing
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [store, notify, warehouse, orders, payments]
+    env:
+      SERVICE: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_IMAGES }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      # Tags cannot be overwritten, so a re-run reuses the image it already pushed
+      - name: Build, or fetch the image from an earlier attempt
+        id: build
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/acheter-${{ matrix.service }}
+        run: |
+          if docker pull -q "$IMAGE:$GITHUB_SHA" 2> /dev/null; then
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          else
+            docker build --pull -t "$IMAGE:$GITHUB_SHA" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" "acheter-$SERVICE"
+          fi
+          docker tag "$IMAGE:$GITHUB_SHA" "acheter-$SERVICE:scan"
+
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: acheter-${{ matrix.service }}:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: List the contents (SBOM)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: acheter-${{ matrix.service }}:scan
+          format: spdx-json
+          output: sbom.spdx.json
+
+      - name: Push
+        id: push
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/acheter-${{ matrix.service }}
+          PUSHED: ${{ steps.build.outputs.pushed }}
+        run: |
+          if [[ $PUSHED != true ]]; then docker push -q "$IMAGE:$GITHUB_SHA"; fi
+          digest=$(aws ecr describe-images --repository-name "acheter-$SERVICE" --image-ids "imageTag=$GITHUB_SHA" \
+            --query 'imageDetails[0].imageDigest' --output text)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "acheter-$SERVICE \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign who built it
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.ecr.outputs.registry }}/acheter-${{ matrix.service }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+      - name: Sign what is inside
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.ecr.outputs.registry }}/acheter-${{ matrix.service }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom.spdx.json

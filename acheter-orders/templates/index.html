@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Acheter Orders — Order Tracking Service</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='dash.css') }}"/>
+</head>
+<body>
+<header class="header">
+  <div class="logo">Acheter</div>
+  <span class="service-badge">Order tracking</span>
+  <nav class="nav-links">
+    <a href="/orders">API</a>
+    <a href="/health">Health</a>
+  </nav>
+</header>
+
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num">{{ total_count }}</div>
+      <div class="stat-label">Orders</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num good">${{ "{:,.2f}".format(total_revenue) }}</div>
+      <div class="stat-label">Revenue</div>
+    </div>
+    {% set confirmed_count = status_counts | selectattr('status','equalto','confirmed') | map(attribute='cnt') | first | default(0) %}
+    <div class="stat-card">
+      <div class="stat-num info">{{ confirmed_count }}</div>
+      <div class="stat-label">Confirmed</div>
+    </div>
+    {% set delivered_count = status_counts | selectattr('status','equalto','delivered') | map(attribute='cnt') | first | default(0) %}
+    <div class="stat-card">
+      <div class="stat-num good">{{ delivered_count }}</div>
+      <div class="stat-label">Delivered</div>
+    </div>
+  </div>
+
+  <!-- Status breakdown -->
+  <div class="status-grid">
+    {% for sc in status_counts %}
+    <div class="status-pill">
+      <div>
+        <div class="status-pill-cnt">{{ sc.cnt }}</div>
+        <div class="status-pill-label">{{ sc.status|title }}</div>
+      </div>
+      <span class="badge badge-{{ sc.status }}" style="margin-left:auto">{{ sc.status|capitalize }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Orders table -->
+  <div class="card">
+    <div class="card-hdr">
+      <h2 class="card-title">Orders</h2>
+      <span class="text-muted text-sm">Last 100 orders</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Order ID</th>
+            <th>Customer</th>
+            <th>Email</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Registered</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td class="text-muted">{{ o.id }}</td>
+            <td class="mono fw-600">#{{ o.order_id }}</td>
+            <td class="fw-600">{{ o.customer_name or '—' }}</td>
+            <td class="text-muted text-sm">{{ o.customer_email or '—' }}</td>
+            <td class="currency">${{ "{:,.2f}".format(o.total or 0) }}</td>
+            <td><span class="badge badge-{{ o.status }}">{{ o.status|capitalize }}</span></td>
+            <td class="text-muted text-sm">{{ (o.created_at or '')[:19].replace('T',' ') }}</td>
+            <td class="text-muted text-sm">{{ (o.updated_at or '')[:19].replace('T',' ') }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="empty">No orders registered yet. Orders appear here when placed through the store.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

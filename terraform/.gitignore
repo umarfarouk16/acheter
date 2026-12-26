@@ -1,0 +1,8 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.zip
+images.auto.tfvars.json
+terraform.tfvars
+override.tf

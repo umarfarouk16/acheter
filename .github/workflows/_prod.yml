@@ -1,0 +1,178 @@
+# Shared by prod-up.yml and release.yml: plan, wait for approval, apply exactly
+# that plan, then test.
+name: Prod (shared steps)
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      recovery:
+        description: true, false or keep
+        type: string
+        required: true
+      must-be-running:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # also stops when a command inside a pipe fails
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    outputs:
+      key: ${{ steps.save.outputs.key }}
+      sha256: ${{ steps.save.outputs.sha256 }}
+      recovery: ${{ steps.recovery.outputs.recovery }}
+    env:
+      TF_VAR_staff_cidrs: ${{ secrets.STAFF_CIDRS }}
+      TF_VAR_always_cc_email: ${{ secrets.ALWAYS_CC_EMAIL }}
+      TF_VAR_block_common_attacks: ${{ vars.BLOCK_COMMON_ATTACKS || 'false' }}
+      COMMIT: ${{ inputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_PLAN }}
+          environment: prod
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Check that dev passed, and check signatures
+        run: scripts/resolve-images.sh "$COMMIT" "$RUNNER_TEMP/images.json" --tested
+      - name: Look at what is running
+        id: recovery
+        working-directory: terraform/envs/prod
+        env:
+          WANTED: ${{ inputs.recovery }}
+          MUST_RUN: ${{ inputs.must-be-running }}
+        run: |
+          terraform state list > "$RUNNER_TEMP/state.txt" 2> /dev/null || true
+          if [[ $MUST_RUN == true ]] && ! grep -q '^module.platform.module.store.aws_ecs_service.main$' "$RUNNER_TEMP/state.txt"; then
+            echo "::error::Prod is not running. Use the \"Prod up\" workflow."
+            exit 1
+          fi
+          if [[ $WANTED == keep ]]; then
+            WANTED=false
+            if grep -q '^module.failover_switch' "$RUNNER_TEMP/state.txt"; then WANTED=true; fi
+          fi
+          echo "recovery=$WANTED" >> "$GITHUB_OUTPUT"
+      - name: Plan
+        working-directory: terraform/envs/prod
+        env:
+          TF_VAR_recovery: ${{ steps.recovery.outputs.recovery }}
+        run: |
+          terraform plan -input=false -lock=false -var-file="$RUNNER_TEMP/images.json" -out=prod.tfplan
+          account=$(aws sts get-caller-identity --query Account --output text)
+          {
+            echo "### Read this before you approve"
+            terraform show -no-color prod.tfplan | grep -E '^Plan:|^No changes' || true
+            echo
+            echo "Version \`$COMMIT\`, recovery region: $TF_VAR_recovery"
+            if [[ $TF_VAR_recovery == true ]]; then
+              echo
+              echo "Your approval also covers the standby in us-west-2. Its plan needs a running prod, so it is made after this one is applied."
+            fi
+            echo
+            echo '```'
+            terraform show -no-color prod.tfplan | grep -E '^  # ' | sed "s/$account/ACCOUNT/g" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Plans can contain secrets, and anyone can download files from a public
+      # repository's workflows. So the plan goes to the private state bucket, and
+      # its checksum proves that nobody swapped it before you approved.
+      - name: Save the plan
+        id: save
+        working-directory: terraform/envs/prod
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          KEY: plans/prod-${{ github.run_id }}-${{ github.run_attempt }}.tgz
+        run: |
+          tar -czf plan.tgz prod.tfplan release_test.zip
+          aws s3 cp --only-show-errors plan.tgz "s3://$BUCKET/$KEY"
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum plan.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 115
+    environment:
+      name: prod # waits here for your approval
+      url: https://cyberfk.live
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    env:
+      TF_VAR_always_cc_email: ${{ secrets.ALWAYS_CC_EMAIL }}
+      COMMIT: ${{ inputs.commit }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/aws-terraform
+        with:
+          role: ${{ vars.AWS_ROLE_PROD }}
+          environment: prod
+          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          session-seconds: "7200"
+      - name: Fetch the approved plan
+        working-directory: terraform/envs/prod
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          KEY: ${{ needs.plan.outputs.key }}
+          SHA256: ${{ needs.plan.outputs.sha256 }}
+        run: |
+          aws s3 cp --only-show-errors "s3://$BUCKET/$KEY" plan.tgz
+          echo "$SHA256  plan.tgz" | sha256sum --check
+          tar -xzf plan.tgz
+      - name: Apply
+        working-directory: terraform/envs/prod
+        env:
+          RELEASE: ${{ inputs.must-be-running }}
+        run: |
+          # A canary needs visitors, or 10% of the traffic is nothing
+          if [[ $RELEASE == true ]]; then
+            TEST_TOKEN=$(aws secretsmanager get-secret-value --secret-id acheter/prod/edge --query SecretString --output text | jq -r .TEST_TOKEN)
+            echo "::add-mask::$TEST_TOKEN"
+            TEST_TOKEN=$TEST_TOKEN python3 ../../../scripts/traffic.py https://cyberfk.live --minutes 60 &
+            traffic=$!
+          fi
+          result=0
+          terraform apply -input=false -lock-timeout=15m prod.tfplan || result=$?
+          if [[ $RELEASE == true ]]; then kill "$traffic"; wait "$traffic" || true; fi
+          exit "$result"
+      - name: Test purchase
+        run: |
+          TEST_TOKEN=$(aws secretsmanager get-secret-value --secret-id acheter/prod/edge --query SecretString --output text | jq -r .TEST_TOKEN)
+          echo "::add-mask::$TEST_TOKEN"
+          export TEST_TOKEN
+          python3 scripts/smoke_test.py https://cyberfk.live {warehouse,orders,payments,notify}.cyberfk.live
+
+      - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+        if: needs.plan.outputs.recovery == 'true'
+      - name: Build or update the standby region
+        if: needs.plan.outputs.recovery == 'true'
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          scripts/resolve-images.sh "$COMMIT" "$RUNNER_TEMP/images.json" --tested
+          cd terraform/envs/prod-dr
+          terraform init -input=false -backend-config="bucket=$BUCKET"
+          terraform plan -input=false -lock-timeout=15m -var-file="$RUNNER_TEMP/images.json" -out=dr.tfplan
+          terraform apply -input=false -lock-timeout=15m dr.tfplan

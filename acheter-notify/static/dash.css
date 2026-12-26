@@ -1,0 +1,64 @@
+/* Shared look of the service dashboards. Each service carries its own copy. */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #fff; --bg2: #f3f3f2; --bg3: #f3f3f2; --surface: #fff;
+  --border: #dcdcda; --text: #141414; --muted: #5c5c5a;
+  --buy: #ffd000; --buy-hover: #f2c200; --focus: #0b57d0;
+  --good: #1a6b34; --warn: #8a5200; --bad: #b3261e;
+}
+body { font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-size: 15px; line-height: 1.5; background: var(--bg); color: var(--text); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.header { max-width: 1360px; margin: 0 auto; padding: 24px 32px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+.logo { font-size: 24px; font-weight: 800; font-stretch: 125%; letter-spacing: -.045em; line-height: 1; }
+.service-badge { font-size: 20px; }
+.nav-links { margin-left: auto; display: flex; gap: 20px; }
+.nav-links a { color: inherit; text-underline-offset: 3px; }
+.main { max-width: 1360px; margin: 0 auto; padding: 0 32px 48px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 36px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--border); }
+.stat-card { display: flex; flex-direction: column-reverse; padding: 14px 20px 16px 0; }
+.stat-num { font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.stat-label { color: var(--muted); font-size: 14px; }
+.stat-label::first-letter { text-transform: uppercase; }
+.status-grid { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 36px; }
+.status-pill { display: flex; flex-direction: row-reverse; gap: 8px; }
+.status-pill-cnt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.status-pill-label { display: none; }
+.card { margin-bottom: 40px; }
+.card-hdr { padding-bottom: 10px; border-bottom: 1px solid var(--text); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.card-title { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 500; font-size: 14px; text-align: left; }
+th, td { padding: 10px 20px 10px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr:hover td { background: var(--bg2); }
+.mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.text-muted { color: var(--muted); } .text-sm { font-size: 14px; } .fw-600, .currency { font-weight: 600; }
+.truncate { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-block; padding: 0; border: 0 !important; border-radius: 0; background: none !important; color: var(--text) !important; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.badge::first-letter { text-transform: uppercase; }
+.badge::before { content: ''; display: inline-block; margin-right: 7px; vertical-align: 1px; width: 8px; height: 8px; border-radius: 50%; background: #8a8a87; }
+.badge-pending::before, .badge-picking::before, .badge-processing::before, .badge-packed::before, .badge-refunded::before { background: #d98e00; }
+.badge-confirmed::before, .badge-received::before { background: #2d6cdf; }
+.badge-delivered::before, .badge-shipped::before, .badge-approved::before, .badge-sent::before { background: #23894a; }
+.badge-cancelled::before, .badge-declined::before, .badge-failed::before { background: #c5352b; }
+.empty { padding: 20px 0; color: var(--muted); white-space: normal; }
+.demo-banner, .error-banner { padding: 14px 16px; margin-bottom: 28px; }
+.demo-banner { background: var(--bg2); } .error-banner { border: 2px solid var(--bad); color: var(--bad); font-weight: 600; }
+
+/* Warehouse board and stock */
+.kanban { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 20px; padding-top: 16px; overflow-x: auto; }
+.kanban-col-hdr { padding-bottom: 8px; font-weight: 700; display: flex; justify-content: space-between; }
+.kanban-cards { display: flex; flex-direction: column; gap: 8px; }
+.kanban-card { background: var(--bg2); padding: 14px; }
+.kanban-card-id { font-weight: 700; }
+.kanban-card-cust { color: var(--muted); }
+.kanban-card-items { font-size: 14px; margin-top: 8px; }
+.kanban-card-actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-status, .adj-btn { min-height: 34px; padding: 0 12px; border-radius: 3px; border: 1px solid #767674; background: #fff; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn-status:hover, .adj-btn:hover { border-color: var(--text); background: var(--bg2); }
+.btn-status.next { background: var(--text); border-color: var(--text); color: #fff; }
+.btn-status.next:hover { background: #3a3a38; }
+.adj-form { display: flex; gap: 6px; }
+.stock-ok, .stock-low, .stock-out { font-weight: 600; }
+.stock-low { color: var(--warn); } .stock-out { color: var(--bad); }
+@media (max-width: 700px) { .header, .main { padding-left: 16px; padding-right: 16px; } }

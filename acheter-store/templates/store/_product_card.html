@@ -1,0 +1,13 @@
+{% macro product_card(p) %}
+<article class="item">
+  <a href="{{ url_for('store_product', pid=p.id) }}" class="item-photo" tabindex="-1" aria-hidden="true">
+    {% if p.image_url %}<img src="{{ p.image_url }}" alt="" width="600" height="600" loading="lazy"/>{% endif %}
+  </a>
+  <h3 class="item-name"><a href="{{ url_for('store_product', pid=p.id) }}">{{ p.name }}</a></h3>
+  <p class="item-price">${{ "{:,.2f}".format(p.price) }}</p>
+  <p class="item-stock{{ ' is-low' if p.stock < 5 }}">{% if p.stock == 0 %}Out of stock{% elif p.stock < 5 %}Only {{ p.stock }} left{% else %}{{ p.stock }} in stock{% endif %}</p>
+  {% if p.stock > 0 %}
+  <button type="button" class="btn-line" aria-label="Add {{ p.name }} to cart" onclick='addToCart({{ p.id }}, {{ p.name|tojson }}, {{ p.price }}, {{ p.image_url|tojson if p.image_url else 'null' }})'>Add to cart</button>
+  {% endif %}
+</article>
+{% endmacro %}

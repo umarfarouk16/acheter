@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars, which Git ignores.
+alert_email          = "you@example.com"
+github_owner         = "your-github-name"
+github_repository    = "acheter"
+github_owner_id      = 0 # gh api repos/OWNER/REPO --jq .owner.id
+github_repository_id = 0 # gh api repos/OWNER/REPO --jq .id
