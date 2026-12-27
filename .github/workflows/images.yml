@@ -67,6 +67,14 @@ jobs:
           image-ref: acheter-${{ matrix.service }}:scan
           format: spdx-json
           output: sbom.spdx.json
+      - name: Remove the account number from the contents list, because signatures are public
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          account=${REGISTRY%%.*}
+          [[ $account =~ ^[0-9]{12}$ ]]
+          sed -i "s/$account/ACCOUNT/g" sbom.spdx.json
+          jq -e .spdxVersion sbom.spdx.json > /dev/null
 
       - name: Push
         id: push
