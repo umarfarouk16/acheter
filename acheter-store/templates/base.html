@@ -39,7 +39,7 @@
          class="nav-link {% if 'document' in (request.endpoint or '') %}active{% endif %}">
         <span class="nav-label">Documents</span>
       </a>{% endif %}
-      {% if can('sql_console') %}<a href="{{ url_for('sql_console') }}"
+      {% if sql_console_on and can('sql_console') %}<a href="{{ url_for('sql_console') }}"
          class="nav-link {% if request.endpoint == 'sql_console' %}active{% endif %}">
         <span class="nav-label">SQL console</span>
       </a>{% endif %}

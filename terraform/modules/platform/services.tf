@@ -16,6 +16,7 @@ locals {
   environment = {
     store = {
       TRUSTED_PROXIES         = "2" # CloudFront and the load balancer
+      SQL_CONSOLE             = "off"
       RATELIMIT_STORAGE_URL   = module.cache.url
       S3_BUCKET               = local.files_bucket
       S3_PUBLIC_URL           = "https://${var.hostnames["store"]}"

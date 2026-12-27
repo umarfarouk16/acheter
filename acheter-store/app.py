@@ -921,13 +921,24 @@ def delete_document(did):
     return redirect(url_for("documents"))
 
 # ── SQL Console ───────────────────────────────────────────────────────────────
+# Off on AWS, where one stolen sign-in could otherwise read every customer
+SQL_CONSOLE = (os.getenv("SQL_CONSOLE") or "on") != "off"
+
+@app.context_processor
+def console_switch():
+    return {"sql_console_on": SQL_CONSOLE}
+
 @app.route("/sql")
 def sql_console():
+    if not SQL_CONSOLE:
+        abort(404)
     return render_template("sql_console.html", use_mysql=USE_MYSQL)
 
 @app.route("/api/sql", methods=["POST"])
 @limiter.limit("30 per hour; 5 per minute")
 def run_sql():
+    if not SQL_CONSOLE:
+        abort(404)
     sql = request.json.get("sql","").strip()
     if not sql: return jsonify({"error":"No SQL."})
     first = sql.upper().split()[0] if sql.split() else ""
