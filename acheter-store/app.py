@@ -433,13 +433,9 @@ def cancel_order(order_id):
         if not shipped:  # shipped goods are no longer on the shelf
             release_stock(run, order_id)
 
-# ── Force HTTPS in production ─────────────────────────────────────────────────
-@app.before_request
-def force_https():
-    if os.getenv("FLASK_ENV") == "production":
-        if request.headers.get("X-Forwarded-Proto") == "http":
-            return redirect(request.url.replace("http://", "https://", 1), code=301)
-
+# HTTPS is enforced in front of the store: CloudFront redirects, and the load
+# balancer listens on 443 only. A redirect here would also catch health checks and
+# calls from the other services, which arrive marked as plain http.
 @app.before_request
 def require_admin_login():
     public_prefixes = ("/login", "/logout", "/auth/", "/health", "/ready", "/store", "/static", "/internal/")
