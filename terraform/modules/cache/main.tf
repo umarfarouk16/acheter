@@ -17,6 +17,7 @@ resource "aws_elasticache_replication_group" "main" {
   engine_version       = "8.2"
   node_type            = "cache.t4g.micro"
   num_cache_clusters   = var.copies
+  parameter_group_name = "default.valkey8" # by name, because the deploy role may use only the default groups
 
   automatic_failover_enabled = var.copies > 1
   multi_az_enabled           = var.copies > 1
