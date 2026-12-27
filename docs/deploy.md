@@ -6,7 +6,7 @@ How to set up the pipeline once, and how to run a session. The design and its re
 
 All five services store their data in MySQL on AWS, each in its own database with its own login. They were tested on a local MySQL with two copies of every service running at once. On your computer they still use SQLite, unless `MYSQL_HOST` is set.
 
-Nothing has run on AWS yet, so start with dev, and run prod only after dev has passed.
+On 2026-12-27 the one-time setup was done: bootstrap, shared and the GitHub settings. No environment has been deployed yet, so start with dev, and run prod only after dev has passed.
 
 On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both were tested against local stand-ins, not the real services yet. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
 
@@ -61,10 +61,17 @@ You need the AWS CLI, Terraform 1.14 or newer, `gh` and `jq`.
    ```
 
    The groups are `admin`, `warehouse`, `support` and `viewer`. An account without a group can sign in but sees nothing.
-5. **GitHub settings:** environments, approval, variables, and the rule that checks must pass.
+5. **GitHub settings:** environments, approval, secrets, and the rule that checks must pass. The AWS role and bucket names are saved as secrets, because they contain the account number and the logs are public.
 
    ```bash
    scripts/github-setup.sh OWNER/REPO
+   ```
+
+   If the nightly workflows are paused, turn on the nightly destroy before the first dev run, and the nightly scan once there are images:
+
+   ```bash
+   gh workflow enable destroy.yml
+   gh workflow enable nightly-scan.yml
    ```
 
    To get a copy of every order email: `gh secret set ALWAYS_CC_EMAIL`. While SES is in test mode, that address must be verified in SES first.

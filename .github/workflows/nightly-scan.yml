@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_PLAN }}
+          role: ${{ secrets.AWS_ROLE_PLAN }}
       - id: ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
       - name: Fetch the newest image

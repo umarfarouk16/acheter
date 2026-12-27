@@ -51,13 +51,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_DESTROY }}
+          role: ${{ secrets.AWS_ROLE_DESTROY }}
           environment: ${{ matrix.target }}
-          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          state-bucket: ${{ secrets.TF_STATE_BUCKET }}
           session-seconds: "7200"
       - name: Destroy
         env:
-          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          BUCKET: ${{ secrets.TF_STATE_BUCKET }}
         run: |
           if [[ $WANTED != both && $WANTED != "$TARGET" ]]; then echo "not asked for"; exit 0; fi
           environments=("$TARGET")

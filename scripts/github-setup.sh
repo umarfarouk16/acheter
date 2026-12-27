@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares the GitHub repository: environments, approval, variables, secrets and
+# Prepares the GitHub repository: environments, approval, secrets and
 # the rule that checks must pass. Run once, after terraform/bootstrap.
 #
 #   scripts/github-setup.sh OWNER/REPO
@@ -19,14 +19,13 @@ for env in dev prod destroy; do
     || gh api -X POST "repos/$repo/environments/$env/deployment-branch-policies" -f name=main > /dev/null
 done
 
-echo "variables"
-outputs=$(terraform -chdir="$root/terraform/bootstrap" output -json)
-gh variable set TF_STATE_BUCKET --repo "$repo" --body "$(jq -r .state_bucket.value <<< "$outputs")"
-for role in plan images dev prod destroy; do
-  gh variable set "AWS_ROLE_$(tr '[:lower:]' '[:upper:]' <<< "$role")" --repo "$repo" --body "$(jq -r ".role_arns.value.$role" <<< "$outputs")"
-done
-
 echo "secrets"
+# The role and bucket names contain the AWS account number. As secrets, the public logs hide them.
+outputs=$(terraform -chdir="$root/terraform/bootstrap" output -json)
+gh secret set TF_STATE_BUCKET --repo "$repo" --body "$(jq -r .state_bucket.value <<< "$outputs")"
+for role in plan images dev prod destroy; do
+  gh secret set "AWS_ROLE_$(tr '[:lower:]' '[:upper:]' <<< "$role")" --repo "$repo" --body "$(jq -r ".role_arns.value.$role" <<< "$outputs")"
+done
 read -rp "Your public IPv4 address (dashboards open only from here): " ip
 gh secret set STAFF_CIDRS --repo "$repo" --body "[\"$ip/32\"]"
 

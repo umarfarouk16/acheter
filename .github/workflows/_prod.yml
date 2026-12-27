@@ -47,9 +47,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_PLAN }}
+          role: ${{ secrets.AWS_ROLE_PLAN }}
           environment: prod
-          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          state-bucket: ${{ secrets.TF_STATE_BUCKET }}
       - uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
       - name: Check that dev passed, and check signatures
         run: scripts/resolve-images.sh "$COMMIT" "$RUNNER_TEMP/images.json" --tested
@@ -98,7 +98,7 @@ jobs:
         id: save
         working-directory: terraform/envs/prod
         env:
-          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          BUCKET: ${{ secrets.TF_STATE_BUCKET }}
           KEY: plans/prod-${{ github.run_id }}-${{ github.run_attempt }}.tgz
         run: |
           tar -czf plan.tgz prod.tfplan release_test.zip
@@ -127,14 +127,14 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_PROD }}
+          role: ${{ secrets.AWS_ROLE_PROD }}
           environment: prod
-          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          state-bucket: ${{ secrets.TF_STATE_BUCKET }}
           session-seconds: "7200"
       - name: Fetch the approved plan
         working-directory: terraform/envs/prod
         env:
-          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          BUCKET: ${{ secrets.TF_STATE_BUCKET }}
           KEY: ${{ needs.plan.outputs.key }}
           SHA256: ${{ needs.plan.outputs.sha256 }}
         run: |
@@ -169,7 +169,7 @@ jobs:
       - name: Build or update the standby region
         if: needs.plan.outputs.recovery == 'true'
         env:
-          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          BUCKET: ${{ secrets.TF_STATE_BUCKET }}
         run: |
           scripts/resolve-images.sh "$COMMIT" "$RUNNER_TEMP/images.json" --tested
           cd terraform/envs/prod-dr
