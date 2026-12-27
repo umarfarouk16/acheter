@@ -77,7 +77,7 @@ try:
                      MYSQL_DB=account["username"], DATA_DIR=tempfile.mkdtemp(), STORE_SERVICE_URL=url("store", copy))
         if service == "store":
             extra.update(RATELIMIT_STORAGE_URL="redis://127.0.0.1:16379/0", REDIS_PASSWORD="redis-test",
-                         TRUSTED_PROXIES="2", STATIC_URL_PATH="/static/abc123",
+                         TRUSTED_PROXIES="2", SQL_CONSOLE="off", STATIC_URL_PATH="/static/abc123",
                          NOTIFICATION_SERVICE_URL=url("notify", copy), WAREHOUSE_SERVICE_URL=url("warehouse", copy),
                          ORDERS_SERVICE_URL=url("orders", copy), PAYMENTS_SERVICE_URL=url("payments", copy))
         procs.append(subprocess.Popen(
@@ -121,6 +121,9 @@ try:
     for path in ("/", "/orders", f"/orders/{r.json().get('order_id')}", "/products", "/customers", "/documents"):
         p = admin.get(two + path, headers=visitor("198.51.100.7"))
         check(f"other copy, admin page {path}", p.status_code == 200, p.status_code)
+    check("SQL console is off and not in the menu", admin.get(two + "/sql", headers=visitor("198.51.100.7")).status_code == 404
+          and admin.post(two + "/api/sql", json={"sql": "SELECT 1"}, headers=visitor("198.51.100.7")).status_code == 404
+          and 'href="/sql"' not in admin.get(two + "/", headers=visitor("198.51.100.7")).text)
     check("declined card", order(two, "198.51.100.2", "4000000000000002").status_code == 402)
     codes = [order(b, "198.51.100.3", "4111111111111111").status_code for b in (one, two) * 4]
     check("copies share one rate limit", codes[:6] == [422] * 6 and codes[6:] == [429] * 2, codes)
