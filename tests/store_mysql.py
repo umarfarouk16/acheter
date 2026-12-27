@@ -95,6 +95,11 @@ try:
         return {"X-Forwarded-For": f"{ip}, {cloudfront}", "X-Forwarded-Proto": "https"}
 
     check("ready checks the database", requests.get(one + "/ready").json().get("db") == "connected")
+    # Service Connect marks health checks and calls between services as plain http
+    plain = {"X-Forwarded-Proto": "http"}
+    for path in ("/health", "/ready", "/store"):
+        check(f"{path} is not redirected behind Service Connect",
+              requests.get(one + path, headers=plain, allow_redirects=False).status_code == 200)
     home = requests.get(one + "/store", headers=visitor("198.51.100.1"))
     check("shop shows the catalogue", "iPhone 16 Pro" in home.text)
     check("static files use the release folder", "/static/abc123/css/store.css" in home.text)
