@@ -193,6 +193,6 @@ resource "aws_route53_record" "origin" {
   alias {
     name                   = var.load_balancer.dns_name
     zone_id                = var.load_balancer.zone_id
-    evaluate_target_health = false
+    evaluate_target_health = var.health_check_id == null # a primary record needs one of the two
   }
 }
