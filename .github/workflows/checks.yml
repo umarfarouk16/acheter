@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11" # same as the Dockerfiles
+          python-version: "3.14" # same as the Dockerfiles
           cache: pip
           cache-dependency-path: acheter-*/requirements.txt
       - name: Install each service's locked packages

@@ -15,6 +15,11 @@ updates:
     directories: [/acheter-store, /acheter-notify, /acheter-warehouse, /acheter-orders, /acheter-payments]
     schedule: {interval: weekly}
     groups: {images: {patterns: ["*"]}}
+    # A new Python version is a decision: change the Dockerfiles, checks.yml and the lock files together.
+    # Security updates of the current version still arrive, because each build pulls the newest image.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: terraform
     directories: [/terraform/bootstrap, /terraform/envs/shared, /terraform/envs/dev, /terraform/envs/prod, /terraform/envs/prod-dr]

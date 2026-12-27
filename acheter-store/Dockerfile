@@ -1,12 +1,12 @@
-FROM python:3.11-slim
+FROM python:3.14-slim
 RUN adduser --disabled-password --gecos "" appuser
 WORKDIR /app
 # Certificates used to check that the database really is our RDS instance
 ADD --chmod=444 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /etc/ssl/rds-global-bundle.pem
 COPY --chown=appuser:appuser requirements.txt .
-# The build tools in the base image have known weaknesses and are not needed to run
+# The build tools and pip have known weaknesses and are not needed to run
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt \
- && pip uninstall -y setuptools wheel
+ && pip uninstall -y setuptools wheel pip
 COPY --chown=appuser:appuser . .
 ENV FLASK_ENV=production PYTHONUNBUFFERED=1
 # SQLite files live here so a volume never hides the app code
