@@ -88,6 +88,8 @@ for path in ("/internal/orders/1/status", "/sql", "/api/sql"):
     check(f"{path} is closed", call(STORE + path)[0] == 404, call(STORE + path)[0])
 for host in DASHBOARDS:
     check(f"{host} is closed to the public", call(f"https://{host}/", token="")[0] == 403, call(f"https://{host}/", token="")[0])
+    status, text = call(f"https://{host}/assets/dash.css")
+    check(f"{host} styles load", status == 200 and "{" in text, status)
 
 # The apps send staff to Cognito. It refuses an unknown app or return address by
 # answering with an error page instead of its sign-in page.

@@ -17,7 +17,7 @@ load_dotenv()
 import db, staff
 from auth import init_auth
 
-app = Flask(__name__)
+app = Flask(__name__, static_url_path="/assets")  # on AWS, CloudFront sends /static/ to the store's files in S3
 init_auth(app, "orders", "Acheter Orders", {"dashboard": staff.ANYONE, "list_orders": staff.ANYONE})
 CUSTOMER_FIELDS, SEES_CUSTOMERS = ("customer_name", "customer_email"), ("support", "warehouse")
 log = logging.getLogger("acheter-orders")

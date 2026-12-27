@@ -42,7 +42,7 @@ def _load_secrets_manager_env():
 
 _load_secrets_manager_env()
 
-app = Flask(__name__)
+app = Flask(__name__, static_url_path="/assets")  # on AWS, CloudFront sends /static/ to the store's files in S3
 init_auth(app, "notify", "Acheter Notifications", {"dashboard": staff.ANYONE})
 SEES_CUSTOMERS = ("support",)
 
