@@ -196,6 +196,24 @@ resource "aws_iam_policy" "deploy_platform" {
         }
       },
       {
+        # A new firewall rule has no tags to check yet. Its security group is
+        # checked too, by the statement above, so other groups stay out of reach.
+        Sid       = "NetworkNewRules"
+        Effect    = "Allow"
+        Action    = ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress"]
+        Resource  = "arn:aws:ec2:*:${local.account_id}:security-group-rule/*"
+        Condition = { StringEquals = { "aws:RequestedRegion" = each.value.regions } }
+      },
+      {
+        # The database and Redis use AWS's own default settings groups
+        Sid    = "DefaultSettingsGroups"
+        Effect = "Allow"
+        Action = ["rds:CreateDBInstance*", "rds:ModifyDBInstance", "rds:RestoreDBInstance*",
+        "elasticache:CreateReplicationGroup", "elasticache:ModifyReplicationGroup"]
+        Resource  = ["arn:aws:rds:*:${local.account_id}:og:default:*", "arn:aws:elasticache:*:${local.account_id}:parametergroup:default.*"]
+        Condition = { StringEquals = { "aws:RequestedRegion" = each.value.regions } }
+      },
+      {
         Sid    = "NamedResources"
         Effect = "Allow"
         Action = ["ecs:*", "elasticloadbalancing:*", "rds:*", "elasticache:*", "sqs:*", "logs:*", "cloudwatch:*", "lambda:*", "secretsmanager:*", "s3:*"]
