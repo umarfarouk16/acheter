@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.15-slim
 RUN adduser --disabled-password --gecos "" appuser
 WORKDIR /app
 # Certificates used to check that the database really is our RDS instance
