@@ -19,7 +19,7 @@ load_dotenv()
 
 import db, staff
 
-app = Flask(__name__)
+app = Flask(__name__, static_url_path="/assets")  # on AWS, CloudFront sends /static/ to the store's files in S3
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 log = logging.getLogger("acheter-payments")
 logging.basicConfig(level=logging.INFO)

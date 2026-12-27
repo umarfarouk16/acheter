@@ -112,6 +112,9 @@ try:
     ok('payments key does not open others',requests.get(OR+'/orders',headers=H).status_code==401)
     ok('service key does not open payments',requests.post(PY+'/payments',json=P,headers=K).status_code==401)
     ok('health open',all(requests.get(u+'/health').status_code==200 for u in (WH,OR,NO,PY)))
+    # CloudFront sends /static/ to the store's files, so a dashboard must not use it
+    css=[(u,requests.get(u+'/',auth=A).text.split('rel="stylesheet" href="/')[-1].split('"')[0]) for u in (WH,OR,NO,PY)]
+    ok('dashboard styles load from /assets',all(c.startswith('assets/') and requests.get(u+'/'+c).status_code==200 for u,c in css),css)
     ok('admin opens dashboards',all(requests.get(u+'/',auth=A).status_code==200 for u in (WH,OR,NO)))
     r=requests.post(WH+'/warehouse/inventory/ACH-001/adjust',data={'delta':1},auth=A,headers={'Origin':'http://evil.example'}); ok('cross-site form refused',r.status_code==403)
     # ── sync ──
