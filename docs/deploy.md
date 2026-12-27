@@ -15,6 +15,14 @@ On AWS, order emails go through SQS, and staff sign in to the store's admin page
 You need the AWS CLI, Terraform 1.14 or newer, `gh` and `jq`.
 
 1. **Stop using the root user.** Create an administrator with MFA, sign the AWS CLI in as that user, and delete the root access key.
+
+   ```bash
+   aws configure set region us-east-1 --profile acheter-admin
+   aws login --profile acheter-admin
+   eval "$(aws configure export-credentials --profile acheter-admin --format env)"
+   ```
+
+   Terraform cannot read an `aws login` session for its state bucket, so the last line hands it the temporary credentials. They last about 15 minutes. Run that line again when Terraform or the AWS CLI says they have expired.
 2. **Create the repository.** Make it public, so that approvals are free. Put this folder in its own Git repository and push it.
 3. **Bootstrap:** state bucket, GitHub roles and budget.
 
