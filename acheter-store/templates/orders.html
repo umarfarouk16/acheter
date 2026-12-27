@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-hdr">
   <h2>All Orders</h2>
-  <a href="{{ url_for('new_order') }}" class="btn btn-primary">New Order</a>
+  {% if can('new_order') %}<a href="{{ url_for('new_order') }}" class="btn btn-primary">New Order</a>{% endif %}
 </div>
 <form class="filter-bar" method="get">
   <select name="status" aria-label="Status">
@@ -31,7 +31,7 @@
           <td>
             <div class="flex gap-2">
               <a href="{{ url_for('order_detail', oid=o.id) }}" class="btn btn-sm" aria-label="View order {{ o.id }}">View</a>
-              {% if o.status == 'cancelled' %}
+              {% if o.status == 'cancelled' and can('delete_order') %}
               <form method="post" action="{{ url_for('delete_order', oid=o.id) }}" onsubmit="return confirm('Delete order #{{ o.id }}?')">
                 <button class="btn btn-sm btn-danger" aria-label="Delete order {{ o.id }}">Delete</button>
               </form>

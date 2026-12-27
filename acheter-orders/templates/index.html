@@ -17,6 +17,12 @@
     <a href="/orders">API</a>
     <a href="/health">Health</a>
   </nav>
+  {% if cognito and staff %}
+  <form method="post" action="/auth/logout" class="who">
+    <span>{{ staff.name }} ({{ staff.role }})</span>
+    <button type="submit">Sign out</button>
+  </form>
+  {% endif %}
 </header>
 
 <div class="main">

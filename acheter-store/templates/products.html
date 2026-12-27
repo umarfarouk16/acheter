@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-hdr">
   <h2>{{ products|length }} product{{ 's' if products|length != 1 }}</h2>
-  <a href="{{ url_for('new_product') }}" class="btn btn-primary">Add product</a>
+  {% if can('new_product') %}<a href="{{ url_for('new_product') }}" class="btn btn-primary">Add product</a>{% endif %}
 </div>
 
 <form class="filter-bar" method="get">
@@ -39,6 +39,7 @@
         <span class="product-card-price">${{ "{:,.2f}".format(p.price) }}</span>
         <span class="badge {% if p.stock < 5 %}badge-cancelled{% elif p.stock < 15 %}badge-pending{% else %}badge-delivered{% endif %}" style="margin-left:auto">{{ p.stock }} in stock</span>
       </div>
+      {% if can('edit_product') %}
       <div class="product-card-actions">
         <a href="{{ url_for('edit_product', pid=p.id) }}" class="btn btn-sm" style="flex:1;justify-content:center">Edit</a>
         <form method="post" action="{{ url_for('delete_product', pid=p.id) }}"
@@ -46,6 +47,7 @@
           <button class="btn btn-sm btn-danger" aria-label="Delete {{ p.name }}">Delete</button>
         </form>
       </div>
+      {% endif %}
     </div>
   </div>
   {% else %}

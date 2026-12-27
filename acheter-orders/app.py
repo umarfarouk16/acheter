@@ -9,16 +9,17 @@ showing all orders across the system.
 import logging
 from datetime import datetime, timezone
 
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, g, request, jsonify, render_template
 from dotenv import load_dotenv
 
 load_dotenv()
 
-import db
+import db, staff
 from auth import init_auth
 
 app = Flask(__name__)
-init_auth(app, "Acheter Orders")
+init_auth(app, "orders", "Acheter Orders", {"dashboard": staff.ANYONE, "list_orders": staff.ANYONE})
+CUSTOMER_FIELDS, SEES_CUSTOMERS = ("customer_name", "customer_email"), ("support", "warehouse")
 log = logging.getLogger("acheter-orders")
 logging.basicConfig(level=logging.INFO)
 
@@ -97,12 +98,16 @@ def sync_orders():
 
 @app.route("/orders", methods=["GET"])
 def list_orders():
-    return jsonify(db.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200"))
+    rows = db.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 200")
+    if "staff" in g:  # sibling services get everything
+        rows = staff.hide_customers(rows, CUSTOMER_FIELDS, SEES_CUSTOMERS)
+    return jsonify(rows)
 
 
 @app.route("/")
 def dashboard():
-    orders = db.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 100")
+    orders = staff.hide_customers(db.query("SELECT * FROM orders ORDER BY created_at DESC LIMIT 100"),
+                                  CUSTOMER_FIELDS, SEES_CUSTOMERS)
     total_count = db.query("SELECT COUNT(*) AS n FROM orders", one=True)["n"]
     total_revenue = db.query("SELECT COALESCE(SUM(total),0) AS n FROM orders WHERE status != 'cancelled'", one=True)["n"]
     status_counts = db.query("SELECT status, COUNT(*) AS cnt FROM orders GROUP BY status")

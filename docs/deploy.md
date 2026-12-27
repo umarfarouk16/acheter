@@ -8,7 +8,7 @@ All five services store their data in MySQL on AWS, each in its own database wit
 
 Nothing has run on AWS yet, so start with dev, and run prod only after dev has passed.
 
-The email queue, Cognito accounts and database logins for all five services are created, but the app does not use them yet. Until it does, `store_calls_notify = true` lets the store call notify directly. Set it to `false` in each environment's `main.tf` when the queue worker is ready.
+On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both were tested against local stand-ins, not the real services yet. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
 
 ## Set up once
 
@@ -42,6 +42,17 @@ You need the AWS CLI, Terraform 1.14 or newer, `gh` and `jq`.
    ```
 
    AWS then sends two emails, one per region. Click the link in both, or no alarm reaches you.
+
+   Then create your own staff account. Cognito emails you a temporary password, and the first sign-in asks for a new one and an authenticator app:
+
+   ```bash
+   POOL=$(terraform output -raw staff_user_pool_id)
+   aws cognito-idp admin-create-user --user-pool-id "$POOL" --username YOU@EXAMPLE.COM \
+     --user-attributes Name=email,Value=YOU@EXAMPLE.COM Name=email_verified,Value=true
+   aws cognito-idp admin-add-user-to-group --user-pool-id "$POOL" --username YOU@EXAMPLE.COM --group-name admin
+   ```
+
+   The groups are `admin`, `warehouse`, `support` and `viewer`. An account without a group can sign in but sees nothing.
 5. **GitHub settings:** environments, approval, variables, and the rule that checks must pass.
 
    ```bash
@@ -58,10 +69,12 @@ You need the AWS CLI, Terraform 1.14 or newer, `gh` and `jq`.
 4. Run **Release** to send out a newer version as a canary.
 5. Run **Destroy** when you finish. It also runs every night at 05:17 UTC.
 
-The admin password is new in every environment:
+Staff accounts are shared by dev and prod, and survive **Destroy**. A changed role or a disabled account takes effect within an hour, when the session ends. Signing out of one dashboard does not close the others.
+
+The standby region has no Cognito. After a failover, use the shared admin login:
 
 ```bash
-aws secretsmanager get-secret-value --secret-id acheter/dev/admin-login --query SecretString --output text
+aws secretsmanager get-secret-value --secret-id acheter/prod/admin-login --region us-west-2 --query SecretString --output text
 ```
 
 If your home IP address changes, update it with `gh secret set STAFF_CIDRS --body '["YOUR_IP/32"]'` and deploy again.
@@ -75,6 +88,8 @@ If your home IP address changes, update it with `gh secret set STAFF_CIDRS --bod
 | A store release rolled back | Look at the `acheter-prod-store-*` alarms and the log group `/aws/lambda/acheter-prod-release-test` |
 | `Saved plan is stale` | Something changed after the plan was made. Run the workflow again |
 | Destroy failed | GitHub opens an issue. Run it again, because leftovers use credit |
+| Customers get no emails, or the failed-queue alarm fires | Look for errors in notify's log. After fixing the cause, open the `-emails-failed` queue in the SQS console and choose **Start DLQ redrive** |
+| Sign-in shows `redirect_mismatch` | The address is not on the Cognito app's list. It comes from `hostnames` in the environment's `main.tf` |
 | us-east-1 is down | Run **Failover**, or `scripts/failover.sh start` from your computer |
 
 After a failover, do not run Terraform on `prod-dr` except to destroy it. Rebuild both regions before the next session.
@@ -87,10 +102,12 @@ GitHub turns off scheduled workflows after 60 days without activity in the repos
 python tests/e2e.py                                        # five services, 124 checks
 docker compose -f tests/compose.mysql.yml up -d --wait     # MySQL and Redis
 TEST_MYSQL=1 python tests/e2e.py                           # the same checks on MySQL
+python tests/staff_login.py                                # Cognito sign-in and roles, with a stand-in
+python tests/email_queue.py                                # email queue, with a stand-in. Also takes TEST_MYSQL=1
 python tests/store_mysql.py                                # two copies of every service
 docker compose -f tests/compose.mysql.yml down -v
 ```
 
-Payments, orders, warehouse and notify each hold a copy of the same `db.py`. If you change one, copy it to the others.
+Payments, orders, warehouse and notify each hold a copy of the same `db.py`, and all five services hold the same `staff.py`. If you change one, copy it to the others.
 
 To change a Python package, edit the service's `requirements.in` and rebuild its lock file with the command at the top of `requirements.txt`.

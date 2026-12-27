@@ -9,15 +9,15 @@ real card number is rejected and never stored. For accepted cards, only the
 brand and last four digits are saved.
 """
 
-import functools, hmac, logging, os, re, uuid
+import functools, logging, os, re, uuid
 from datetime import datetime, timezone
 
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request
 from dotenv import load_dotenv
 
 load_dotenv()
 
-import db
+import db, staff
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
@@ -26,11 +26,11 @@ logging.basicConfig(level=logging.INFO)
 
 DEV_API_KEY    = "dev-payments-key"
 API_KEY        = os.getenv("PAYMENTS_API_KEY") or DEV_API_KEY
-ADMIN_USERNAME = os.getenv("ADMIN_USERNAME") or "admin"
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or "changeme"
 
-if os.getenv("FLASK_ENV") == "production" and (API_KEY == DEV_API_KEY or ADMIN_PASSWORD == "changeme"):
+if os.getenv("FLASK_ENV") == "production" and (
+        API_KEY == DEV_API_KEY or (not staff.ENABLED and (os.getenv("ADMIN_PASSWORD") or "changeme") == "changeme")):
     raise RuntimeError("Set PAYMENTS_API_KEY and ADMIN_PASSWORD before running in production")
+staff.init(app, "payments")
 
 # number -> (brand, decline reason or None when approved)
 TEST_CARDS = {
@@ -62,30 +62,12 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def same(a, b):
-    return hmac.compare_digest(a.encode(), b.encode())
-
-
 def require_service_key(view):
     """Only sibling services that hold the shared key may move money."""
     @functools.wraps(view)
     def wrapped(*args, **kwargs):
-        if not same(request.headers.get("X-Service-Key", ""), API_KEY):
+        if not staff.same(request.headers.get("X-Service-Key", ""), API_KEY):
             return jsonify({"error": "Unauthorized"}), 401
-        return view(*args, **kwargs)
-    return wrapped
-
-
-def require_admin(view):
-    """The dashboard uses the same admin login as the store, via Basic auth."""
-    @functools.wraps(view)
-    def wrapped(*args, **kwargs):
-        auth = request.authorization
-        ok = (auth and auth.type == "basic"
-              and same(auth.username or "", ADMIN_USERNAME)
-              and same(auth.password or "", ADMIN_PASSWORD))
-        if not ok:
-            return Response("Login required", 401, {"WWW-Authenticate": 'Basic realm="Acheter Payments"'})
         return view(*args, **kwargs)
     return wrapped
 
@@ -177,9 +159,12 @@ def refund_payment(payment_id):
 
 
 @app.route("/")
-@require_admin
 def dashboard():
-    payments = db.query("SELECT * FROM payments ORDER BY created_at DESC LIMIT 100")
+    refused = staff.guard(staff.ANYONE, "Acheter Payments")
+    if refused:
+        return refused
+    payments = staff.hide_customers(db.query("SELECT * FROM payments ORDER BY created_at DESC LIMIT 100"),
+                                    ("card_last4",), ("support",))
     totals = {r["status"]: r for r in db.query(
         "SELECT status, COUNT(*) AS cnt, SUM(amount_cents) AS cents FROM payments GROUP BY status")}
     return render_template("index.html", payments=payments, totals=totals)

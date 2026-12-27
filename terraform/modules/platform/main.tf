@@ -35,7 +35,6 @@ module "network" {
   cidr                 = var.cidr
   nat_gateway_count    = var.highly_available ? 2 : 1
   service_ports        = local.ports
-  store_calls_notify   = var.store_calls_notify
   permissions_boundary = local.boundary
 }
 

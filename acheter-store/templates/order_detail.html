@@ -26,6 +26,7 @@
       <dt>Notes</dt><dd class="text-muted">{{ order.notes or '—' }}</dd>
     </dl>
 
+    {% if statuses or order.status == 'cancelled' %}
     <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
       <div class="form-label" style="margin-bottom:10px">Update status</div>
       {% if order.status == 'cancelled' %}
@@ -33,7 +34,7 @@
       {% else %}
       <form method="post" action="{{ url_for('update_order_status', oid=order.id) }}" class="flex gap-2">
         <select name="status" aria-label="Order status" class="form-control" style="flex:1">
-          {% for s in ['pending','confirmed','processing','shipped','delivered','cancelled'] %}
+          {% for s in statuses %}
           <option value="{{ s }}" {{ 'selected' if order.status==s }}>{{ s|title }}</option>
           {% endfor %}
         </select>
@@ -41,6 +42,7 @@
       </form>
       {% endif %}
     </div>
+    {% endif %}
   </div>
 
   <div class="card">

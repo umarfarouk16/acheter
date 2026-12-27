@@ -51,12 +51,11 @@ locals {
 module "platform" {
   source = "../../modules/platform"
 
-  environment        = "prod-dr"
-  cidr               = "10.30.0.0/16"
-  highly_available   = false
-  canary_release     = false
-  store_calls_notify = true
-  scale              = { for s in keys(local.hostnames) : s => { min = 0, max = s == "store" ? 4 : 3 } }
+  environment      = "prod-dr"
+  cidr             = "10.30.0.0/16"
+  highly_available = false
+  canary_release   = false
+  scale            = { for s in keys(local.hostnames) : s => { min = 0, max = s == "store" ? 4 : 3 } }
 
   release         = var.release
   image_digests   = var.image_digests

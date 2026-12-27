@@ -15,20 +15,19 @@ locals {
 
   environment = {
     store = {
-      TRUSTED_PROXIES          = "2" # CloudFront and the load balancer
-      RATELIMIT_STORAGE_URL    = module.cache.url
-      S3_BUCKET                = local.files_bucket
-      S3_PUBLIC_URL            = "https://${var.hostnames["store"]}"
-      STATIC_URL_PATH          = "/static/${var.release}"
-      ORDER_EMAIL_QUEUE_URL    = module.queue.url
-      NOTIFICATION_SERVICE_URL = local.internal_url["notify"]
-      WAREHOUSE_SERVICE_URL    = local.internal_url["warehouse"]
-      ORDERS_SERVICE_URL       = local.internal_url["orders"]
-      PAYMENTS_SERVICE_URL     = local.internal_url["payments"]
-      NOTIFICATION_PUBLIC_URL  = "https://${var.hostnames["notify"]}"
-      WAREHOUSE_PUBLIC_URL     = "https://${var.hostnames["warehouse"]}"
-      ORDERS_PUBLIC_URL        = "https://${var.hostnames["orders"]}"
-      PAYMENTS_PUBLIC_URL      = "https://${var.hostnames["payments"]}"
+      TRUSTED_PROXIES         = "2" # CloudFront and the load balancer
+      RATELIMIT_STORAGE_URL   = module.cache.url
+      S3_BUCKET               = local.files_bucket
+      S3_PUBLIC_URL           = "https://${var.hostnames["store"]}"
+      STATIC_URL_PATH         = "/static/${var.release}"
+      ORDER_EMAIL_QUEUE_URL   = module.queue.url
+      WAREHOUSE_SERVICE_URL   = local.internal_url["warehouse"]
+      ORDERS_SERVICE_URL      = local.internal_url["orders"]
+      PAYMENTS_SERVICE_URL    = local.internal_url["payments"]
+      NOTIFICATION_PUBLIC_URL = "https://${var.hostnames["notify"]}"
+      WAREHOUSE_PUBLIC_URL    = "https://${var.hostnames["warehouse"]}"
+      ORDERS_PUBLIC_URL       = "https://${var.hostnames["orders"]}"
+      PAYMENTS_PUBLIC_URL     = "https://${var.hostnames["payments"]}"
     }
     notify    = { ORDER_EMAIL_QUEUE_URL = module.queue.url }
     warehouse = { STORE_SERVICE_URL = local.internal_url["store"] }
@@ -36,7 +35,8 @@ locals {
     payments  = {}
   }
 
-  # Secret name => variables taken from it
+  # Secret name => variables taken from it. The shared admin password is only for
+  # an environment without Cognito, which is the standby region.
   shared_secrets = {
     service-key  = ["SERVICE_API_KEY"]
     payments-key = ["PAYMENTS_API_KEY"]
@@ -57,7 +57,7 @@ locals {
 
   service_secrets = {
     for s in keys(local.ports) : s => merge(
-      merge([for name in local.uses[s] : { for key in local.shared_secrets[name] : key => { arn = module.secrets.arns[name], key = key } }]...),
+      merge([for name in local.uses[s] : { for key in local.shared_secrets[name] : key => { arn = module.secrets.arns[name], key = key } } if name != "admin-login" || var.staff_user_pool == null]...),
       {
         MYSQL_USER     = { arn = module.secrets.arns["db/${s}"], key = "username" }
         MYSQL_PASSWORD = { arn = module.secrets.arns["db/${s}"], key = "password" }

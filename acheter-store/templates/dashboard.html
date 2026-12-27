@@ -4,7 +4,7 @@
 {% block content %}
 <form method="post" action="{{ url_for('sync_now') }}" class="page-hdr">
   <h2>Stock and order status are shared with the warehouse and order tracking.</h2>
-  <button class="btn">Sync now</button>
+  {% if can('sync_now') %}<button class="btn">Sync now</button>{% endif %}
 </form>
 
 <div class="stats-grid">
@@ -26,7 +26,7 @@
   <div class="card">
     <div class="card-header">
       <span class="card-title">Recent orders</span>
-      <a href="{{ url_for('orders') }}" class="btn btn-sm">View all</a>
+      {% if can('orders') %}<a href="{{ url_for('orders') }}" class="btn btn-sm">View all</a>{% endif %}
     </div>
     <div class="table-wrap">
       <table>
@@ -34,7 +34,7 @@
         <tbody>
           {% for o in recent_orders %}
           <tr>
-            <td><a href="{{ url_for('order_detail', oid=o.id) }}" class="td-link">#{{ o.id }}</a></td>
+            <td>{% if can('order_detail') %}<a href="{{ url_for('order_detail', oid=o.id) }}" class="td-link">#{{ o.id }}</a>{% else %}#{{ o.id }}{% endif %}</td>
             <td>{{ o.customer }}</td>
             <td><span class="badge badge-{{ o.status }}">{{ o.status|capitalize }}</span></td>
             <td class="fw-600">${{ "{:,.2f}".format(o.total) }}</td>

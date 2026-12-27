@@ -3,10 +3,10 @@ app.py — Acheter Electronics Store
 Production: Flask + Gunicorn + MySQL (RDS) + S3 + Rate Limiting + HTTPS
 """
 
-import os, re, time, uuid, pathlib, sqlite3, logging, hmac, functools, contextlib
+import os, re, time, uuid, json, pathlib, random, sqlite3, logging, hmac, functools, contextlib
 import requests
 from flask import (Flask, render_template, request, redirect,
-                   url_for, jsonify, flash, send_from_directory, session, abort)
+                   url_for, jsonify, flash, send_from_directory, session, abort, g)
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -31,6 +31,8 @@ def _load_secrets_manager_env():
 
 
 _load_secrets_manager_env()
+
+import staff
 
 # Each release serves its CSS and JS from its own folder, so that two versions
 # running side by side during a canary release never mix files.
@@ -67,9 +69,11 @@ ADMIN_USERNAME = os.getenv("ADMIN_USERNAME") or "admin"
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or "changeme"
 
 if os.getenv("FLASK_ENV") == "production" and (
-        app.secret_key in ("change-me-in-production", "dev-secret-key-change-in-prod") or ADMIN_PASSWORD == "changeme"
+        app.secret_key in ("change-me-in-production", "dev-secret-key-change-in-prod")
+        or (ADMIN_PASSWORD == "changeme" and not staff.ENABLED)
         or SERVICE_API_KEY == "dev-service-key" or PAYMENTS_API_KEY == "dev-payments-key"):
     raise RuntimeError("Set SECRET_KEY, ADMIN_PASSWORD, SERVICE_API_KEY and PAYMENTS_API_KEY before running in production")
+staff.init(app, "store")
 
 @app.context_processor
 def inject_service_links():
@@ -121,11 +125,32 @@ limiter = Limiter(
     app=app,
     key_func=get_remote_address,
     default_limits=["500 per day", "100 per hour"],
-    default_limits_exempt_when=lambda: bool(session.get("admin_logged_in")),  # staff open many pages
+    default_limits_exempt_when=lambda: bool(staff_member()),  # staff open many pages
     storage_uri=os.getenv("RATELIMIT_STORAGE_URL") or "memory://",
     storage_options={"password": os.environ["REDIS_PASSWORD"]} if os.getenv("REDIS_PASSWORD") else {},
     in_memory_fallback_enabled=bool(os.getenv("RATELIMIT_STORAGE_URL")),  # Redis down: count per task
 )
+
+# ── Staff ─────────────────────────────────────────────────────────────────────
+# Page -> roles that may use it. Admins may use everything, and a page that is
+# not listed here is for admins only.
+STAFF_PAGES = {
+    "dashboard": staff.ANYONE, "api_dashboard": staff.ANYONE, "products": staff.ANYONE,
+    "orders": ("warehouse", "support"), "order_detail": ("warehouse", "support"),
+    "update_order_status": ("warehouse",),  # shipping steps only, see the function
+    "sync_now": ("warehouse",),
+    "customers": ("support",), "documents": ("support",),
+}
+
+def staff_member():
+    if staff.ENABLED:
+        return staff.signed_in()
+    return {"name": session.get("admin_username", "admin"), "role": "admin"} if session.get("admin_logged_in") else None
+
+@app.context_processor
+def inject_can():
+    """can('orders') in a template: may this person open that page?"""
+    return {"can": lambda page: staff.may(g.get("staff"), STAFF_PAGES.get(page, ()))}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def allowed(filename, types):
@@ -141,18 +166,60 @@ def upload_file(file, folder="uploads"):
     return S3_BASE + key
 
 # ── Service calls ─────────────────────────────────────────────────────────────
-def notify_order_confirmed(order_id):
+# On AWS, order emails go through SQS. Without a queue, the store calls notify directly.
+ORDER_EMAIL_QUEUE_URL = os.getenv("ORDER_EMAIL_QUEUE_URL", "").strip()
+if ORDER_EMAIL_QUEUE_URL:
+    import boto3
+    from botocore.config import Config
+    EMAIL_RETRY_SECONDS = int(os.getenv("EMAIL_RETRY_SECONDS") or 60)
+    sqs_client = boto3.client("sqs", region_name=os.getenv("AWS_REGION","us-east-1"),
+        config=Config(connect_timeout=2, read_timeout=3, retries={"total_max_attempts": 2}))  # a shopper is waiting
+
+def record_email(run, order_id):
+    """Note that an order needs an email, in the same transaction that confirms it.
+    The row stays until the queue has the email, so a crash or an outage loses nothing."""
+    if ORDER_EMAIL_QUEUE_URL:
+        run("INSERT INTO unsent_emails (id,order_id,created_at) VALUES (%s,%s,%s)",
+            (uuid.uuid4().hex, order_id, int(time.time())))
+
+def queue_emails(order_id=None):
+    """Put unsent emails on the queue: one order's, or all that have waited a minute.
+    Sending one twice is harmless, because notify skips an ID it has already sent."""
+    rows = (query("SELECT id,order_id FROM unsent_emails WHERE order_id=%s", (order_id,)) if order_id else
+            query("SELECT id,order_id FROM unsent_emails WHERE created_at<%s ORDER BY created_at LIMIT 50", (int(time.time())-EMAIL_RETRY_SECONDS,)))
+    for row in rows:
+        payload = order_email(row["order_id"])
+        if payload:
+            sqs_client.send_message(QueueUrl=ORDER_EMAIL_QUEUE_URL, MessageBody=json.dumps(dict(payload, message_id=row["id"])))
+        execute("DELETE FROM unsent_emails WHERE id=%s", (row["id"],))
+
+def retry_unsent_emails():
+    """Runs in the background of every worker process, started in gunicorn.conf.py."""
+    while True:
+        time.sleep(EMAIL_RETRY_SECONDS * random.uniform(.75, 1.25))  # so the copies do not all try at once
+        try:
+            queue_emails()
+        except Exception as e:
+            log.warning("order emails are still waiting: %s", e)
+
+def order_email(order_id):
     order = query("""SELECT o.id, COALESCE(oc.name,c.name) AS customer_name, c.email AS customer_email
                       FROM orders o JOIN customers c ON c.id=o.customer_id
                       LEFT JOIN order_contacts oc ON oc.order_id=o.id WHERE o.id=%s""",
                   (order_id,), one=True)
-    if not order:
+    return dict(order_id=order["id"], customer_name=order["customer_name"], customer_email=order["customer_email"]) if order else None
+
+def notify_order_confirmed(order_id):
+    """Never raises: the order is already confirmed, so an email problem must not look like a failed order."""
+    if ORDER_EMAIL_QUEUE_URL:
+        try:
+            queue_emails(order_id)
+        except Exception as e:
+            log.warning("email for order %s is waiting for the queue: %s", order_id, e)
         return
-    payload = {
-        "order_id": order["id"],
-        "customer_name": order["customer_name"],
-        "customer_email": order["customer_email"],
-    }
+    payload = order_email(order_id)
+    if not payload:
+        return
     try:
         requests.post(f"{NOTIFICATION_SERVICE_URL}/notify/order-confirmed", json=payload, timeout=3,
                       headers={"X-Service-Key": SERVICE_API_KEY}).raise_for_status()
@@ -375,15 +442,19 @@ def force_https():
 
 @app.before_request
 def require_admin_login():
-    public_prefixes = ("/login", "/logout", "/health", "/ready", "/store", "/static", "/internal/")
+    public_prefixes = ("/login", "/logout", "/auth/", "/health", "/ready", "/store", "/static", "/internal/")
     if request.path.startswith(public_prefixes) or request.endpoint == "shortcut":
         return
     if request.url_rule is None:
         return  # no such page: show the 404 instead of asking for a login
-    if not session.get("admin_logged_in"):
+    g.staff = staff_member()
+    if not g.staff:
+        if staff.ENABLED:
+            return staff.ask_to_sign_in()
         if request.is_json or request.path.startswith("/api/"):
             return jsonify({"error": "Unauthorized"}), 401
         return redirect(url_for("login", next=request.path))
+    return staff.check_role(g.staff, STAFF_PAGES.get(request.endpoint, ()))
 
 # ── Error handlers ────────────────────────────────────────────────────────────
 @app.errorhandler(404)
@@ -405,6 +476,9 @@ def rate_limited(e):
 # Counts wrong passwords only: a successful login redirects
 @limiter.limit("10 per 15 minutes", methods=["POST"], deduct_when=lambda response: response.status_code != 302)
 def login():
+    if staff.ENABLED:  # the shared password does not work here
+        # nosemgrep: python.flask.security.open-redirect.open-redirect -- our own page, and staff.py checks next
+        return redirect(url_for("staff_login", next=request.args.get("next", "/")))
     if session.get("admin_logged_in"):
         return redirect(url_for("dashboard"))
     error = None
@@ -426,6 +500,8 @@ def login():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    if staff.ENABLED:
+        return staff.logout()
     session.clear()
     return redirect(url_for("login"))
 
@@ -461,6 +537,7 @@ def dashboard():
         ORDER BY o.created_at DESC, o.id DESC LIMIT 8""")
     low_stock     = query("SELECT name, stock, image_url FROM products WHERE stock < 15 ORDER BY stock LIMIT 6")
     status_counts = query("SELECT status, COUNT(*) AS cnt FROM orders GROUP BY status")
+    recent_orders = staff.hide_customers(recent_orders, ("customer",), STAFF_PAGES["orders"])
     top_products  = query("""SELECT p.name, SUM(oi.quantity) AS sold, p.image_url
         FROM order_items oi JOIN products p ON p.id=oi.product_id
         GROUP BY p.id ORDER BY sold DESC LIMIT 5""")
@@ -678,6 +755,7 @@ def new_order():
                 reserve_stock(run, oid, quantities)
                 for pid,qty,price in lines:
                     run("INSERT INTO order_items (order_id,product_id,quantity,unit_price) VALUES (%s,%s,%s,%s)",(oid,pid,qty,price))
+                record_email(run, oid)
         except OutOfStock as e:
             flash(f"Order not created: {e}","warning")
             return redirect(url_for("new_order"))
@@ -697,11 +775,18 @@ def order_detail(oid):
     if not order:
         abort(404)
     items = query("SELECT oi.*,p.name AS product_name,p.sku,p.image_url FROM order_items oi JOIN products p ON p.id=oi.product_id WHERE oi.order_id=%s",(oid,))
-    docs  = query("SELECT * FROM documents WHERE order_id=%s",(oid,))
+    docs  = query("SELECT * FROM documents WHERE order_id=%s",(oid,)) if staff.may(g.staff, STAFF_PAGES["documents"]) else []
     payment = query("SELECT * FROM order_payments WHERE order_id=%s",(oid,),one=True)
-    return render_template("order_detail.html", order=order, items=items, docs=docs, payment=payment)
+    return render_template("order_detail.html", order=order, items=items, docs=docs, payment=payment, statuses=statuses_for(order["status"]))
 
 ORDER_STATUSES = ("pending","confirmed","processing","shipped","delivered","cancelled")
+WAREHOUSE_STATUSES = ("confirmed","processing","shipped")  # what the warehouse may set, and only from one of these
+
+def statuses_for(order_status):
+    """The statuses that the signed-in person may give this order."""
+    if g.staff["role"] == "admin":
+        return ORDER_STATUSES
+    return WAREHOUSE_STATUSES if staff.may(g.staff, STAFF_PAGES["update_order_status"]) and order_status in WAREHOUSE_STATUSES else ()
 
 @app.route("/orders/<int:oid>/status", methods=["POST"])
 def update_order_status(oid):
@@ -714,6 +799,9 @@ def update_order_status(oid):
     if order["status"] == "cancelled":
         flash("Cancelled orders cannot be reopened. Create a new order instead.","warning")
         return redirect(url_for("order_detail",oid=oid))
+    if new_status not in statuses_for(order["status"]):
+        flash("Only an admin can make that change.","warning")
+        return redirect(url_for("order_detail",oid=oid))
     if new_status == "cancelled":
         try:
             refunded = refund_order(oid)
@@ -725,8 +813,15 @@ def update_order_status(oid):
         flash("Order cancelled and payment refunded." if refunded else "Order cancelled.","success")
     else:
         # The status check stops this from undoing a cancellation made at the same moment
-        execute("UPDATE orders SET status=%s WHERE id=%s AND status!='cancelled'",(new_status,oid))
-        if new_status == "confirmed" and order["status"] != "confirmed":
+        confirming = new_status == "confirmed" and order["status"] != "confirmed"
+        # The same goes for the warehouse and an order that an admin has just delivered
+        allowed_from = WAREHOUSE_STATUSES if g.staff["role"] != "admin" else [s for s in ORDER_STATUSES if s != "cancelled"]
+        with transaction() as run:
+            changed = run(f"UPDATE orders SET status=%s WHERE id=%s AND status IN ({','.join(['%s']*len(allowed_from))})",
+                          (new_status,oid,*allowed_from)).rowcount
+            if confirming and changed:
+                record_email(run, oid)
+        if confirming and changed:
             notify_order_confirmed(oid)
             flash("Status updated — confirmation email queued.","success")
         else:
@@ -743,7 +838,7 @@ def delete_order(oid):
         return redirect(url_for("order_detail",oid=oid))
     with transaction() as run:
         run("UPDATE documents SET order_id=NULL WHERE order_id=%s",(oid,))  # keep the documents
-        for table in ("order_payments","order_contacts","stock_reservations","order_items"):
+        for table in ("order_payments","order_contacts","stock_reservations","unsent_emails","order_items"):
             run(f"DELETE FROM {table} WHERE order_id=%s",(oid,))
         run("DELETE FROM orders WHERE id=%s",(oid,))
     flash("Order deleted.","warning")
@@ -785,9 +880,8 @@ def internal_order_status(oid):
     """The warehouse may move an order along, but not cancel, deliver or reopen it."""
     data = request.get_json(silent=True)
     status = data.get("status") if isinstance(data, dict) else None
-    movable = ("confirmed","processing","shipped")
-    if status not in movable:
-        return jsonify({"error":f"status must be one of {movable}"}), 400
+    if status not in WAREHOUSE_STATUSES:
+        return jsonify({"error":f"status must be one of {WAREHOUSE_STATUSES}"}), 400
     execute("UPDATE orders SET status=%s WHERE id=%s AND status IN ('confirmed','processing','shipped')",(status,oid))
     order = query("SELECT status FROM orders WHERE id=%s",(oid,),one=True)
     if not order or order["status"] != status:
@@ -1021,7 +1115,9 @@ def store_place_order():
                 return jsonify({"error":payment.get("decline_reason") or "Your card was declined.","field":"number"}), 402
             return jsonify({"error":"Payments are unavailable and you were not charged. Try again in a few minutes."}), 503
 
-        execute("UPDATE orders SET status=%s WHERE id=%s",("confirmed",oid))
+        with transaction() as run:
+            run("UPDATE orders SET status=%s WHERE id=%s",("confirmed",oid))
+            record_email(run, oid)
         notify_order_confirmed(oid)
         sync_services()
         return jsonify({"order_id":oid})
@@ -1072,6 +1168,8 @@ execute("""CREATE TABLE IF NOT EXISTS order_contacts (
 )""")
 # One row per order that is holding stock
 execute("CREATE TABLE IF NOT EXISTS stock_reservations (order_id INTEGER PRIMARY KEY)")
+# One row per order email that the queue does not have yet
+execute("CREATE TABLE IF NOT EXISTS unsent_emails (id VARCHAR(64) PRIMARY KEY, order_id INTEGER NOT NULL, created_at BIGINT NOT NULL)")
 execute("CREATE TABLE IF NOT EXISTS sync_state (id INTEGER PRIMARY KEY, runs INTEGER NOT NULL)")
 if not query("SELECT id FROM sync_state WHERE id=1", one=True):
     execute("INSERT INTO sync_state (id,runs) VALUES (1,0)")

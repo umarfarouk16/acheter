@@ -7,16 +7,13 @@ data "aws_ec2_managed_prefix_list" "cloudfront" {
 locals {
   services = toset(keys(var.service_ports))
 
-  # caller => service
-  calls = merge(
-    {
-      store_payments  = { from = "store", to = "payments" }
-      store_orders    = { from = "store", to = "orders" }
-      store_warehouse = { from = "store", to = "warehouse" }
-      warehouse_store = { from = "warehouse", to = "store" }
-    },
-    var.store_calls_notify ? { store_notify = { from = "store", to = "notify" } } : {},
-  )
+  # caller => service. Order emails reach notify through SQS, so nothing calls it.
+  calls = {
+    store_payments  = { from = "store", to = "payments" }
+    store_orders    = { from = "store", to = "orders" }
+    store_warehouse = { from = "store", to = "warehouse" }
+    warehouse_store = { from = "warehouse", to = "store" }
+  }
 }
 
 resource "aws_security_group" "load_balancer" {

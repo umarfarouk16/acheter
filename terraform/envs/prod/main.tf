@@ -28,11 +28,10 @@ locals {
 module "platform" {
   source = "../../modules/platform"
 
-  environment        = "prod"
-  cidr               = "10.20.0.0/16"
-  highly_available   = true
-  canary_release     = true
-  store_calls_notify = true
+  environment      = "prod"
+  cidr             = "10.20.0.0/16"
+  highly_available = true
+  canary_release   = true
 
   scale = {
     store     = { min = 2, max = 4 }

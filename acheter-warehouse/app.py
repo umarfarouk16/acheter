@@ -11,16 +11,19 @@ import urllib.error, urllib.request
 from urllib.parse import quote
 from datetime import datetime, timezone
 
-from flask import Flask, request, jsonify, render_template, redirect, url_for
+from flask import Flask, g, request, jsonify, render_template, redirect, url_for
 from dotenv import load_dotenv
 
 load_dotenv()
 
-import db
+import db, staff
 from auth import DEV_SERVICE_KEY, init_auth
 
 app = Flask(__name__)
-init_auth(app, "Acheter Warehouse")
+init_auth(app, "warehouse", "Acheter Warehouse", {
+    "dashboard": staff.ANYONE, "api_inventory": staff.ANYONE,
+    "adjust_inventory": ("warehouse",), "advance_status": ("warehouse",)})
+SEES_CUSTOMERS = ("support", "warehouse")
 log = logging.getLogger("acheter-warehouse")
 logging.basicConfig(level=logging.INFO)
 
@@ -200,7 +203,8 @@ def advance_status(wo_id):
 @app.route("/")
 def dashboard():
     inventory = db.query("SELECT * FROM inventory ORDER BY product_name")
-    orders = db.query("SELECT * FROM warehouse_orders ORDER BY created_at DESC LIMIT 50")
+    orders = staff.hide_customers(db.query("SELECT * FROM warehouse_orders ORDER BY created_at DESC LIMIT 50"),
+                                  ("customer_name",), SEES_CUSTOMERS)
     items = {o["id"]: [] for o in orders}
     if items:
         marks = ",".join(["%s"] * len(items))
@@ -214,6 +218,7 @@ def dashboard():
         inventory=inventory,
         orders_by_status=orders_by_status,
         status_flow=STATUS_FLOW,
+        can_change=staff.may(g.get("staff"), ("warehouse",)),
         error={
             "refused": "The store refused that change. The order may be delivered or cancelled, or the stock would drop below zero.",
             "unavailable": "The store did not respond, so nothing was changed. Try again shortly.",

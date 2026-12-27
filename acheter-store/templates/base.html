@@ -27,22 +27,22 @@
          class="nav-link {% if 'product' in (request.endpoint or '') %}active{% endif %}">
         <span class="nav-label">Products</span>
       </a>
-      <a href="{{ url_for('customers') }}"
+      {% if can('customers') %}<a href="{{ url_for('customers') }}"
          class="nav-link {% if 'customer' in (request.endpoint or '') %}active{% endif %}">
         <span class="nav-label">Customers</span>
-      </a>
-      <a href="{{ url_for('orders') }}"
+      </a>{% endif %}
+      {% if can('orders') %}<a href="{{ url_for('orders') }}"
          class="nav-link {% if 'order' in (request.endpoint or '') %}active{% endif %}">
         <span class="nav-label">Orders</span>
-      </a>
-      <a href="{{ url_for('documents') }}"
+      </a>{% endif %}
+      {% if can('documents') %}<a href="{{ url_for('documents') }}"
          class="nav-link {% if 'document' in (request.endpoint or '') %}active{% endif %}">
         <span class="nav-label">Documents</span>
-      </a>
-      <a href="{{ url_for('sql_console') }}"
+      </a>{% endif %}
+      {% if can('sql_console') %}<a href="{{ url_for('sql_console') }}"
          class="nav-link {% if request.endpoint == 'sql_console' %}active{% endif %}">
         <span class="nav-label">SQL console</span>
-      </a>
+      </a>{% endif %}
       <div class="nav-group">Services</div>
       <a href="{{ warehouse_public_url }}" target="_blank" rel="noopener" class="nav-link">
         <span class="nav-label">Warehouse</span>
@@ -61,7 +61,7 @@
     <div class="sidebar-footer">
       <div class="sidebar-footer-info">
         
-        {{ session.get('admin_username', 'Admin') }}
+        {{ staff.name if staff else 'Admin' }}{% if cognito and staff %} ({{ staff.role }}){% endif %}
       </div>
       <form method="POST" action="{{ url_for('logout') }}">
         <button type="submit" class="btn-signout">

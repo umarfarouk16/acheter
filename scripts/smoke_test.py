@@ -36,6 +36,18 @@ def call(url, body=None, token=TOKEN):
         return 0, str(error)
 
 
+def redirect_target(url):
+    """Where a page sends the browser next, or "" when it does not redirect."""
+    request = urllib.request.Request(url, headers={"User-Agent": "acheter-smoke-test", "X-Acheter-Test": TOKEN})
+    try:
+        opener.open(request, timeout=30).close()
+    except urllib.error.HTTPError as error:
+        return error.headers.get("Location") or ""
+    except OSError:
+        pass
+    return ""
+
+
 def check(name, passed, info=""):
     global failures
     failures += not passed
@@ -75,8 +87,20 @@ check("declined card is refused", status == 402, (status, text))
 for path in ("/internal/orders/1/status", "/sql", "/api/sql"):
     check(f"{path} is closed", call(STORE + path)[0] == 404, call(STORE + path)[0])
 for host in DASHBOARDS:
-    check(f"{host} asks for a login", call(f"https://{host}/")[0] == 401, call(f"https://{host}/")[0])
     check(f"{host} is closed to the public", call(f"https://{host}/", token="")[0] == 403, call(f"https://{host}/", token="")[0])
+
+# The apps send staff to Cognito. It refuses an unknown app or return address by
+# answering with an error page instead of its sign-in page.
+for host in [STORE.removeprefix("https://"), *DASHBOARDS]:
+    first = redirect_target(f"https://{host}/")
+    check(f"{host} asks for a login", first.startswith("/auth/login"), first)
+    cognito = redirect_target(f"https://{host}/auth/login")
+    try:
+        with urllib.request.urlopen(cognito, timeout=30) as response:
+            passed, info = ".amazoncognito.com/" in cognito and "/error" not in response.url, response.url.split("?")[0]
+    except (OSError, ValueError) as error:
+        passed, info = False, error
+    check(f"{host} reaches the Cognito sign-in page", passed, info)
 
 print("fails", failures)
 sys.exit(1 if failures else 0)

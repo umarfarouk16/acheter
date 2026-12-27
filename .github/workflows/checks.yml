@@ -38,6 +38,12 @@ jobs:
       - name: Checkout, payments, access and sync across all five services
         if: matrix.suite == 'sqlite'
         run: acheter-store/.venv/bin/python tests/e2e.py
+      - name: Staff sign-in and roles in every service
+        if: matrix.suite == 'sqlite'
+        run: acheter-store/.venv/bin/python tests/staff_login.py
+      - name: Order emails through the queue
+        if: matrix.suite == 'sqlite'
+        run: acheter-store/.venv/bin/python tests/email_queue.py
       - name: Start MySQL and Redis
         if: matrix.suite != 'sqlite'
         run: docker compose -f tests/compose.mysql.yml up -d --wait
@@ -45,7 +51,9 @@ jobs:
         if: matrix.suite == 'mysql'
         env:
           TEST_MYSQL: "1"
-        run: acheter-store/.venv/bin/python tests/e2e.py
+        run: |
+          acheter-store/.venv/bin/python tests/e2e.py
+          acheter-store/.venv/bin/python tests/email_queue.py
       - name: Two copies of every service, as in production
         if: matrix.suite == 'two-copies'
         run: acheter-store/.venv/bin/python tests/store_mysql.py

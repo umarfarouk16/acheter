@@ -27,8 +27,3 @@ variable "service_ports" {
   description = "Port of each service."
   type        = map(number)
 }
-
-variable "store_calls_notify" {
-  description = "Let the store call notify directly, until order emails go through SQS."
-  type        = bool
-}

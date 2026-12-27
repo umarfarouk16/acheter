@@ -101,8 +101,3 @@ variable "standby" {
   })
   default = null
 }
-
-variable "store_calls_notify" {
-  description = "true while the store still calls notify directly instead of using the queue."
-  type        = bool
-}

@@ -132,7 +132,7 @@ Flask produces the storefront's HTML, so there is no separate front-end server. 
 
 Found by reading the current code. All of this is free to do and test locally. The first five block a reliable launch.
 
-**Status, 2026-12-25:** 1, 3, 4, 5, 7, 8, 9 and 14 are done. 2 is done for the store. The other four services create their own tables as they start, which was tested with two copies starting together. 10 is done for MySQL but not for SMTP, and 6 is enforced at the load balancer. Still open: 11, 12 and 13.
+**Status, 2026-12-27:** 1, 3, 4, 5, 7, 8, 9, 11 and 14 are done. 2 is done for the store. The other four services create their own tables as they start, which was tested with two copies starting together. 10 is done for MySQL but not for SMTP, and 6 is enforced at the load balancer. Still open: 12 and 13.
 
 | # | Problem today | On ECS this means | Fix |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Plain settings go in the task definition. Secrets go in Secrets Manager, and eac
 | `acheter/<env>/redis` | store |
 | `acheter/<env>/db/<service>` | that service only |
 | `acheter/<env>/smtp` | notify |
-| `acheter/<env>/admin-login` (shared admin password, until staff logins work) | all five |
+| `acheter/<env>/admin-login` (shared admin password) | all five in the standby region, which has no Cognito |
 | `acheter/<env>/db/admin` | the release task only |
 | `acheter/<env>/edge` (CloudFront and test tokens) | release tests |
 
@@ -511,12 +511,12 @@ The checks in `tests/` are the starting point. They must all pass before merging
 
 ### 2. Staff logins
 
-Today all five dashboards share one admin password. Amazon Cognito replaces it with one account per person and an authenticator app for MFA.
+On AWS, staff sign in through Amazon Cognito, with one account per person and an authenticator app for MFA. It replaces one admin password shared by all five dashboards. **Built on 2026-12-27** and tested against a local stand-in, not yet against Cognito itself.
 
 | Role | Can do |
 |---|---|
 | Admin | Everything, including products and staff access |
-| Warehouse | Change stock and shipping status |
+| Warehouse | Change stock and shipping status. Sees customer details on orders, to ship them. Cannot cancel, refund or deliver |
 | Support | View orders, customers and emails |
 | Viewer | View dashboards, without customer details |
 
@@ -524,7 +524,7 @@ Today all five dashboards share one admin password. Amazon Cognito replaces it w
 - The login happens inside the apps, not at the load balancer, because canary releases need ECS to control the store's routing rule.
 - The IP address limit in WAF stays as a second layer.
 - Accounts live in `envs/shared`, so they survive between sessions. Docker Compose keeps the simple password login.
-- Cognito works in one region. The standby needs its own accounts for staff. Customers are not affected, because they do not log in.
+- Cognito works in one region. The standby uses the shared admin password instead. Customers are not affected, because they do not log in.
 
 ### 3. Audit trail
 

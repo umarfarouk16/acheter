@@ -28,12 +28,11 @@ locals {
 module "platform" {
   source = "../../modules/platform"
 
-  environment        = "dev"
-  cidr               = "10.10.0.0/16"
-  highly_available   = false
-  canary_release     = false
-  store_calls_notify = true
-  scale              = { for s in keys(local.hostnames) : s => { min = 1, max = 1 } }
+  environment      = "dev"
+  cidr             = "10.10.0.0/16"
+  highly_available = false
+  canary_release   = false
+  scale            = { for s in keys(local.hostnames) : s => { min = 1, max = 1 } }
 
   release         = var.release
   image_digests   = var.image_digests

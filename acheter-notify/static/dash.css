@@ -13,6 +13,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline
 .service-badge { font-size: 20px; }
 .nav-links { margin-left: auto; display: flex; gap: 20px; }
 .nav-links a { color: inherit; text-underline-offset: 3px; }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.who span { color: var(--muted); font-size: 14px; }
+.who button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .main { max-width: 1360px; margin: 0 auto; padding: 0 32px 48px; }
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 36px; border-top: 1px solid var(--text); border-bottom: 1px solid var(--border); }
 .stat-card { display: flex; flex-direction: column-reverse; padding: 14px 20px 16px 0; }
