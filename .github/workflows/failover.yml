@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_PROD }}
+          role: ${{ secrets.AWS_ROLE_PROD }}
           region: us-west-2 # so that signing in does not need the main region
       - run: scripts/failover.sh "$ACTION" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Test purchase

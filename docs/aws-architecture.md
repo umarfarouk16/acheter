@@ -1,6 +1,6 @@
 # Acheter on AWS: architecture plan (Free plan edition)
 
-Written 2026-12-24. The Terraform and the pipeline were written on 2026-12-25, and nothing has been deployed yet. Setup steps: [deploy.md](deploy.md).
+Written 2026-12-24. The Terraform and the pipeline were written on 2026-12-25, and the one-time AWS setup was done on 2026-12-27. No environment has been deployed yet. Setup steps: [deploy.md](deploy.md).
 
 **In short:** CloudFront with a WAF firewall and a load balancer in front, five ECS Fargate services in private subnets, then MySQL and Redis behind them, across two availability zones with a standby in a second region. GitHub Actions scans, builds and deploys it all, signing in to AWS through OIDC.
 

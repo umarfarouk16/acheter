@@ -178,9 +178,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/aws-terraform
         with:
-          role: ${{ vars.AWS_ROLE_PLAN }}
+          role: ${{ secrets.AWS_ROLE_PLAN }}
           environment: ${{ matrix.environment }}
-          state-bucket: ${{ vars.TF_STATE_BUCKET }}
+          state-bucket: ${{ secrets.TF_STATE_BUCKET }}
       # Placeholder images: this shows infrastructure changes, not a release
       - working-directory: terraform/envs/${{ matrix.environment }}
         env:
