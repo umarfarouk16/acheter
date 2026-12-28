@@ -96,7 +96,6 @@ def render_email(customer_name, tracking_number, order_id):
         f"and is being processed.\n\n"
         f"Order #: {order_id}\n"
         f"Tracking number: {tracking_number}\n\n"
-        f"We'll notify you once your order ships.\n\n"
         f"— {FROM_NAME}\n"
     )
     return subject, body
