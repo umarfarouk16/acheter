@@ -63,6 +63,10 @@ The reasons behind the design, with its costs, are in [docs/aws-architecture.md]
 
 **Order emails could be lost in a crash.** The store saves each email in the same database transaction as the order, then passes it to SQS. If the queue is down, the email waits and is sent later. Notify remembers what it has sent, so a repeated message does not normally send a second email.
 
+![Notifications dashboard with sent and failed emails](docs/images/notifications.jpg)
+
+*The queue on AWS: order #11 used an address that Amazon SES had not verified yet, so it was tried five times and then moved to the failed queue. Order #12 went out after the address was verified.*
+
 **The deploy role was too strict to create firewall rules.** It could only touch resources tagged as part of this project, and a new rule has no tags yet. I allowed new rules, but only inside this project's own security groups. ([#4](https://github.com/umarfarouk16/acheter/pull/4))
 
 **A public repository can leak account details.** Workflow logs and image signatures are readable by anyone, and both could show the AWS account number. The logs now hide it, and it is removed from each image's contents list before signing. ([#2](https://github.com/umarfarouk16/acheter/pull/2), [#3](https://github.com/umarfarouk16/acheter/pull/3))
