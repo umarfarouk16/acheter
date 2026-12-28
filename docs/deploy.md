@@ -8,7 +8,7 @@ All five services store their data in MySQL on AWS, each in its own database wit
 
 On 2026-12-27 the one-time setup was done: bootstrap, shared and the GitHub settings. Dev has been deployed and passed its live test. So has prod, which accepts only a version that passed in dev.
 
-On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both work in dev. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
+On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both work in dev and prod. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
 
 ## Set up once
 

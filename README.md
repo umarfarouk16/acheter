@@ -91,6 +91,8 @@ I tested it on AWS with a healthy main region. The shop was back in about 7 and 
 
 **A public repository can leak account details.** Workflow logs and image signatures are readable by anyone, and both could show the AWS account number. The logs now hide it, and it is removed from each image's contents list before signing. ([#2](https://github.com/umarfarouk16/acheter/pull/2), [#3](https://github.com/umarfarouk16/acheter/pull/3))
 
+**The nightly clean-up left things behind.** Its first real run failed on the last two items, which would have kept costing money. The role was missing one permission, and AWS still showed an IP address as in use just after its gateway was removed. I added the permission and a second try, and the next real run needed that second try and finished by itself. ([#10](https://github.com/umarfarouk16/acheter/pull/10))
+
 ## The shop and its admin
 
 | Shop | Store admin |
