@@ -49,7 +49,7 @@ The reasons behind the design, with its costs, are in [docs/aws-architecture.md]
 1. **Pull request:** tests on SQLite and MySQL, Semgrep, Trivy, Checkov, TruffleHog, actionlint, and a Terraform plan for dev and prod. One failure blocks the merge.
 2. **Merge:** the five images are built once, scanned, pushed to ECR and signed, each with a list of its contents (SBOM).
 3. **Dev:** signatures are verified, Terraform deploys the images, and a live test buys a product and checks that private pages are closed.
-4. **Prod** (written, not deployed yet): accepts only images that passed in dev, and waits for approval. The store is set to go to 10% of visitors first, with alarms that roll it back.
+4. **Prod:** accepts only images that passed in dev, and waits for approval. New store versions are set to go to 10% of visitors first, with alarms that roll them back.
 
 ![A successful deployment to dev](docs/images/dev-run.jpg)
 
@@ -69,7 +69,7 @@ The reasons behind the design, with its costs, are in [docs/aws-architecture.md]
 
 ![Notifications dashboard with sent and failed emails](docs/images/notifications.jpg)
 
-*The queue on AWS: order #11 used an address that Amazon SES had not verified yet, so it was tried five times and then moved to the failed queue. Order #12 went out after the address was verified.*
+*The queue in prod: Amazon SES refused order #7 three times, because the address was not verified yet. I verified it, and the next automatic try went through.*
 
 **The deploy role was too strict to create firewall rules.** It could only touch resources tagged as part of this project, and a new rule has no tags yet. I allowed new rules, but only inside this project's own security groups. ([#4](https://github.com/umarfarouk16/acheter/pull/4))
 
@@ -114,7 +114,7 @@ To deploy it to your own AWS account, follow [docs/deploy.md](docs/deploy.md).
 
 | Part | Status |
 |---|---|
-| Dev on AWS | Deployed, and passed its live test |
-| Prod, canary releases and automatic rollback | Written and planned with Terraform, not deployed yet |
+| Dev and prod on AWS | Deployed, and both passed the live test |
+| Canary releases and automatic rollback | Set up in prod, not used for a release yet |
 | Second region for disaster recovery | Written, with a failover script. Not tested on AWS yet |
 | Payments | Simulated. No real money moves |
