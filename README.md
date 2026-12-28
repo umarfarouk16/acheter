@@ -36,6 +36,10 @@ An electronics shop built as five Python microservices and deployed to AWS with 
 | **warehouse** | Stock and shipping |
 | **notify** | Sends order emails from an SQS queue through Amazon SES |
 
+All five services running in the dev cluster on AWS:
+
+![ECS cluster with five active services](docs/images/ecs-cluster.jpg)
+
 The reasons behind the design, with its costs, are in [docs/aws-architecture.md](docs/aws-architecture.md).
 
 ## Pipeline
