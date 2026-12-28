@@ -6,9 +6,9 @@ How to set up the pipeline once, and how to run a session. The design and its re
 
 All five services store their data in MySQL on AWS, each in its own database with its own login. They were tested on a local MySQL with two copies of every service running at once. On your computer they still use SQLite, unless `MYSQL_HOST` is set.
 
-On 2026-12-27 the one-time setup was done: bootstrap, shared and the GitHub settings. No environment has been deployed yet, so start with dev, and run prod only after dev has passed.
+On 2026-12-27 the one-time setup was done: bootstrap, shared and the GitHub settings. Dev has been deployed and passed its live test. So has prod, which accepts only a version that passed in dev.
 
-On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both were tested against local stand-ins, not the real services yet. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
+On AWS, order emails go through SQS, and staff sign in to the store's admin pages and the four dashboards through Cognito. Both work in dev and prod. On your computer nothing changes: the store calls notify directly, and the shared admin login still works.
 
 ## Set up once
 
@@ -98,7 +98,7 @@ If your home IP address changes, update it with `gh secret set STAFF_CIDRS --bod
 
 | Problem | What to do |
 |---|---|
-| Dev or prod fails with `AccessDenied` | The roles are narrow and have not been used on a real deployment yet. Add the named action in `terraform/bootstrap/github_roles.tf` and apply bootstrap |
+| Dev or prod fails with `AccessDenied` | The roles are narrow. All of them have been used on AWS. Add the named action in `terraform/bootstrap/github_roles.tf` and apply bootstrap |
 | The release task failed | Its log is printed in the workflow. The old version keeps running |
 | A store release rolled back | Look at the `acheter-prod-store-*` alarms and the log group `/aws/lambda/acheter-prod-release-test` |
 | `Saved plan is stale` | Something changed after the plan was made. Run the workflow again |
