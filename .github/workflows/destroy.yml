@@ -76,7 +76,14 @@ jobs:
               echo "$environment is not running" | tee -a "$GITHUB_STEP_SUMMARY"
               continue
             fi
-            terraform destroy -auto-approve -input=false -lock-timeout=100m -var-file=../placeholder.tfvars.json
+            destroy=(terraform destroy -auto-approve -input=false -lock-timeout=100m -var-file=../placeholder.tfvars.json)
+            # AWS can still show an IP address as in use just after its NAT gateway
+            # is gone, and refuses to release it. A second try finishes the job.
+            if ! "${destroy[@]}"; then
+              echo "::warning::$environment was not fully removed, trying once more"
+              sleep 60
+              "${destroy[@]}"
+            fi
             echo "$environment destroyed" | tee -a "$GITHUB_STEP_SUMMARY"
           done
       - name: Open an issue if something may still be costing money
