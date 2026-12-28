@@ -158,7 +158,7 @@ The backend checks are in `tests/`, and the pipeline runs them on every pull req
 | Use | How | If Redis is down |
 |---|---|---|
 | Rate limits | All store tasks share one count per visitor. Setting: `RATELIMIT_STORAGE_URL` | Each task falls back to its own in-memory count |
-| Product cache | Product lists kept for 60 seconds, and cleared when an admin edits a product | The store reads from MySQL |
+| Product cache (planned, not built) | Product lists kept for 60 seconds, and cleared when an admin edits a product | The store reads from MySQL |
 
 - Checkout always reads stock and prices from MySQL, never from the cache, so it cannot sell from an out-of-date count.
 - Prod runs a primary and a replica in different zones, with automatic failover. Encryption and a password are on.
@@ -495,7 +495,7 @@ Save everything **before destroying prod**, because its logs and dashboards go w
 
 ## 16. Running it like a real business
 
-These ten items cover who has access, how problems are noticed, and how the project stays healthy.
+These ten items cover who has access, how problems are noticed, and how the project stays healthy. This is the plan, and not all of it is built: the audit trail, JSON logs with request IDs, tracing, runbooks, customer data rules, decision records and API reference are still to do.
 
 ### 1. Tests
 
@@ -511,7 +511,7 @@ The checks in `tests/` are the starting point. They must all pass before merging
 
 ### 2. Staff logins
 
-On AWS, staff sign in through Amazon Cognito, with one account per person and an authenticator app for MFA. It replaces one admin password shared by all five dashboards. **Built on 2026-12-27** and tested against a local stand-in, not yet against Cognito itself.
+On AWS, staff sign in through Amazon Cognito, with one account per person and an authenticator app for MFA. It replaces one admin password shared by all five dashboards. **Built on 2026-12-27** and used on AWS the same day.
 
 | Role | Can do |
 |---|---|
