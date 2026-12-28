@@ -49,9 +49,15 @@ The reasons behind the design, with its costs, are in [docs/aws-architecture.md]
 1. **Pull request:** tests on SQLite and MySQL, Semgrep, Trivy, Checkov, TruffleHog, actionlint, and a Terraform plan for dev and prod. One failure blocks the merge.
 2. **Merge:** the five images are built once, scanned, pushed to ECR and signed, each with a list of its contents (SBOM).
 3. **Dev:** signatures are verified, Terraform deploys the images, and a live test buys a product and checks that private pages are closed.
-4. **Prod:** accepts only images that passed in dev, and waits for approval. New store versions are set to go to 10% of visitors first, with alarms that roll them back.
+4. **Prod:** accepts only images that passed in dev, and waits for approval. New store versions go to 10% of visitors first, and an alarm rolls them back.
 
 ![A successful deployment to dev](docs/images/dev-run.jpg)
+
+A canary release in prod, with 10% of visitors on the new store version:
+
+![Load balancer sending 90% of visitors to the old version and 10% to the new one](docs/images/canary.jpg)
+
+I also tested the rollback by setting off the error alarm by hand during the 10% stage. ECS started going back 11 seconds later, and all 3,790 test requests sent during that release got a normal answer.
 
 ## Security
 
@@ -115,6 +121,7 @@ To deploy it to your own AWS account, follow [docs/deploy.md](docs/deploy.md).
 | Part | Status |
 |---|---|
 | Dev and prod on AWS | Deployed, and both passed the live test |
-| Canary releases and automatic rollback | Set up in prod, not used for a release yet |
+| Canary releases | Used in prod |
+| Automatic rollback | Tested in prod with an alarm set off by hand, not yet with a broken version |
 | Second region for disaster recovery | Written, with a failover script. Not tested on AWS yet |
 | Payments | Simulated. No real money moves |
