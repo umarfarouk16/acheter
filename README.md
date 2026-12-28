@@ -59,6 +59,8 @@ A canary release in prod, with 10% of visitors on the new store version:
 
 I also tested the rollback by setting off the error alarm by hand during the 10% stage. ECS started going back 11 seconds later, and all 3,790 test requests sent during that release got a normal answer.
 
+![Three successful store releases and one that was rolled back](docs/images/releases.jpg)
+
 ## Moving to a second region
 
 A standby copy of the shop can run in `us-west-2`. Its database follows the main one, and its services stay at zero until they are needed. One workflow stops the main region, promotes the database copy, starts the services and sends visitors over.
