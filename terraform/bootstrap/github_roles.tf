@@ -302,7 +302,7 @@ resource "aws_iam_policy" "deploy_account" {
         Sid    = "IdentitiesManage"
         Effect = "Allow"
         Action = ["iam:DeleteRole", "iam:UpdateRole", "iam:UpdateRoleDescription", "iam:UpdateAssumeRolePolicy", "iam:TagRole", "iam:UntagRole",
-        "iam:DeleteUser", "iam:TagUser", "iam:UntagUser", "iam:CreateAccessKey", "iam:DeleteAccessKey", "iam:UpdateAccessKey"]
+        "iam:DeleteUser", "iam:DeleteLoginProfile", "iam:TagUser", "iam:UntagUser", "iam:CreateAccessKey", "iam:DeleteAccessKey", "iam:UpdateAccessKey"]
         Resource = flatten([for e in each.value.environments : ["arn:aws:iam::${local.account_id}:role/acheter-${e}-*", "arn:aws:iam::${local.account_id}:user/acheter-${e}-*"]])
       },
       {
