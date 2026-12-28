@@ -1,6 +1,6 @@
 # Acheter on AWS: architecture plan (Free plan edition)
 
-Written 2026-12-24. The Terraform and the pipeline were written on 2026-12-25, and dev and prod were deployed and tested on AWS on 2026-12-27. A canary release and a rollback were tested in prod the same day. The standby region has not been tested yet. Setup steps: [deploy.md](deploy.md).
+Written 2026-12-24. The Terraform and the pipeline were written on 2026-12-25, and dev and prod were deployed and tested on AWS on 2026-12-27. A canary release and a rollback were tested in prod the same day. A failover to the standby region was tested on 2026-12-28: the shop was back in about 7 and a half minutes. Setup steps: [deploy.md](deploy.md).
 
 **In short:** CloudFront with a WAF firewall and a load balancer in front, five ECS Fargate services in private subnets, then MySQL and Redis behind them, across two availability zones with a standby in a second region. GitHub Actions scans, builds and deploys it all, signing in to AWS through OIDC.
 

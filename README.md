@@ -59,6 +59,14 @@ A canary release in prod, with 10% of visitors on the new store version:
 
 I also tested the rollback by setting off the error alarm by hand during the 10% stage. ECS started going back 11 seconds later, and all 3,790 test requests sent during that release got a normal answer.
 
+## Moving to a second region
+
+A standby copy of the shop can run in `us-west-2`. Its database follows the main one, and its services stay at zero until they are needed. One workflow stops the main region, promotes the database copy, starts the services and sends visitors over.
+
+I tested it on AWS with a healthy main region. The shop was back in about 7 and a half minutes, and a test purchase passed. The database copy was 0 seconds behind before the switch.
+
+![All five services running in Oregon after the failover](docs/images/second-region.jpg)
+
 ## Security
 
 - Staff sign in through Amazon Cognito with an authenticator app. Four roles decide what each person can see and do.
@@ -123,5 +131,5 @@ To deploy it to your own AWS account, follow [docs/deploy.md](docs/deploy.md).
 | Dev and prod on AWS | Deployed, and both passed the live test |
 | Canary releases | Used in prod |
 | Automatic rollback | Tested in prod with an alarm set off by hand, not yet with a broken version |
-| Second region for disaster recovery | Written, with a failover script. Not tested on AWS yet |
+| Second region for disaster recovery | Failover tested on AWS. Sending visitors back to the main region is not tested yet |
 | Payments | Simulated. No real money moves |

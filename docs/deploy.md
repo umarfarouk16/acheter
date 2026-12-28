@@ -98,7 +98,7 @@ If your home IP address changes, update it with `gh secret set STAFF_CIDRS --bod
 
 | Problem | What to do |
 |---|---|
-| Dev or prod fails with `AccessDenied` | The roles are narrow. All of them have been used on AWS, but not yet for the standby region. Add the named action in `terraform/bootstrap/github_roles.tf` and apply bootstrap |
+| Dev or prod fails with `AccessDenied` | The roles are narrow. All of them have been used on AWS. Add the named action in `terraform/bootstrap/github_roles.tf` and apply bootstrap |
 | The release task failed | Its log is printed in the workflow. The old version keeps running |
 | A store release rolled back | Look at the `acheter-prod-store-*` alarms and the log group `/aws/lambda/acheter-prod-release-test` |
 | `Saved plan is stale` | Something changed after the plan was made. Run the workflow again |
